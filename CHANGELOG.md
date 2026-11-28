@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Call the learning platform Moodle in campus assistant answers and activity (#158).
+
 - Include the signed-in conversation replay in the hosted Evaluation Lab (#156).
 - Find named imported Moodle materials across owned courses, including follow-up questions (#136).
 

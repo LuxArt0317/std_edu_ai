@@ -42,3 +42,15 @@ test('JSON assistant responses apply the same student safeguard',()=>{
  assert.match(JSON.stringify(sent),/handoff/);
  assert.doesNotMatch(JSON.stringify(sent),/sample data/);
 });
+
+test('uses Moodle in replies and source labels while keeping links and identifiers',()=>{
+ const reply=studentAssistantReply({
+  answer:'Open [DTM grades](/dtm/grades) in DTM. See https://dtm.stu.edu.tw/ and `dtm`.',
+  citations:[{title:'Dtm Library',sourceName:'DTM',url:'/dtm'}],
+  activity:[{label:'Checked DTM',detail:'Read DTM grades'}],
+ });
+ assert.equal(reply.answer,'Open [Moodle grades](/dtm/grades) in Moodle. See https://dtm.stu.edu.tw/ and `dtm`.');
+ assert.equal(reply.citations[0].title,'Moodle Library');
+ assert.equal(reply.citations[0].url,'/dtm');
+ assert.equal(reply.activity[0].detail,'Read Moodle grades');
+});

@@ -102,3 +102,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #156 Prepared the assistant release candidate and enabled hosted replay seeding.
 
 - Issue #156: PR #157 packages the cloud release and hosted Evaluation Lab replay. The first Vercel Preview built. The full assistant evaluation still has 29 failing assertions after the routing fix, so production remains at 7b1de3b.
+
+- #158: Use Moodle in campus assistant replies, preserving source URLs and internal identifiers.
