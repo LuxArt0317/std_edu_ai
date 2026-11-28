@@ -1632,3 +1632,5 @@ All53question quality goal remains open; this release does not claim full privat
 - Issue #156: PR #157 packages the cloud release and hosted Evaluation Lab replay. The first Vercel Preview built. The full assistant evaluation still has 29 failing assertions after the routing fix, so production remains at 7b1de3b.
 
 - #158: Use Moodle in campus assistant replies, preserving source URLs and internal identifiers.
+
+- #159: Fixed mixed public lookups and transcript comparisons. Replayed the reported prompt with controlled sources. Production was not changed.

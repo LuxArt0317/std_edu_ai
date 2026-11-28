@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Resolve public references and preserve transcript results in mixed grade comparisons (#159).
+
 - Call the learning platform Moodle in campus assistant answers and activity (#158).
 
 - Include the signed-in conversation replay in the hosted Evaluation Lab (#156).

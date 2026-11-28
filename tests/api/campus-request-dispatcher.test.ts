@@ -170,3 +170,30 @@ test('older assignment follow-up reads earlier imported terms and skips the curr
  assert.match(reply.answer,/Older lab · 114學年度第2學期 · Submission status unknown/);
  assert.doesNotMatch(reply.answer,/sample/i);
 });
+
+test('public-figure and grade history comparison resolves the public name and reads the owned transcript',async()=>{
+ const {planCampusSequence}=await import('../../server/campusSequencePlan.js');
+ const question='do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime';
+ const tasks=await planCampusSequence(question,deadline(),async()=>({tasks:[
+  {kind:'web',question:'check his latest actions',publicContext:'donald trump',dependsOn:[]},
+  {kind:'grades',question:'my grades overtime',publicContext:'',dependsOn:[]},
+  {kind:'synthesize',question:'compare it with my grades overtime',publicContext:'',dependsOn:[0,1]},
+ ]}));
+ assert.ok(tasks);
+ const result=await dispatchCampusReads({question,account:{user:{id:'owner'}} as any,deadline:deadline()},{
+  plan:async()=>tasks,
+  web:async(query:string)=>{
+   assert.equal(query,'donald trump: check his latest actions');
+   return {result:null,attempted:true};
+  },
+  readGrades:async(account:any,view:string)=>{
+   assert.equal(account.user.id,'owner');
+   assert.equal(view,'transcript');
+   return {academicGrades:{records:[{recordKind:'transcript',academicYear:114,semester:2,courseTitle:'Database Design',gradeText:'87'}]}};
+  },
+  compose:async()=>assert.fail('Cannot compare without public evidence'),
+ });
+ assert.match(result.answer,/Academic year 114, semester 2 · Database Design · 87/);
+ assert.match(result.answer,/didn’t return a sourced update/);
+ assert.match(result.answer,/overlap, that alone would not show what affected your grades/);
+});
