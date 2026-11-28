@@ -197,3 +197,5 @@ University fallback is implemented locally. The original iOS guide did not load 
 ## Issue #156
 
 Release candidate includes pending assistant updates and hosted replay seeding. Production uses the existing Supabase-backed Moodle snapshot.
+
+- Issue #156: PR #157 packages the cloud release and hosted Evaluation Lab replay. The first Vercel Preview built. The full assistant evaluation still has 29 failing assertions after the routing fix, so production remains at 7b1de3b.
