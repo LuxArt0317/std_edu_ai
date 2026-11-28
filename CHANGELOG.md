@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Keep retrieved public source links visible when a mixed lookup cannot verify a summary (#159).
+
 - Resolve public references and preserve transcript results in mixed grade comparisons (#159).
 
 - Call the learning platform Moodle in campus assistant answers and activity (#158).

@@ -1634,3 +1634,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #158: Use Moodle in campus assistant replies, preserving source URLs and internal identifiers.
 
 - #159: Fixed mixed public lookups and transcript comparisons. Replayed the reported prompt with controlled sources. Production was not changed.
+
+- #159 follow-up: Keep public source leads visible alongside successfully retrieved transcript rows when comparison is unavailable.

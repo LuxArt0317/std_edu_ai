@@ -106,3 +106,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #158: Use Moodle in campus assistant replies, preserving source URLs and internal identifiers.
 
 - #159: Fixed mixed public lookups and transcript comparisons. Replayed the reported prompt with controlled sources. Production was not changed.
+
+- #159 follow-up: Keep public source leads visible alongside successfully retrieved transcript rows when comparison is unavailable.

@@ -99,10 +99,16 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
         unavailable:result.status!=='answered'};
     }
     if(task.kind==='web'){
-      const {result,attempted}=await web(task.question,{general:true,deadline:until});
-      return result?{...result,state:'sources found'}:{
-        answer:attempted?'The web search didn’t return a sourced update I could use.':'Public web search was unavailable for this request.',
-        state:attempted?'no usable web sources':'web search unavailable',unavailable:true};
+      const {result,attempted,providerUnavailable,discoveredSources=[]}=await web(task.question,{general:true,deadline:until});
+      if(result)return {...result,state:'sources found'};
+      const leads=discoveredSources.slice(0,4);
+      if(leads.length)return {
+        answer:'I found these pages during the search, but couldn’t verify a summary from them:\n'+
+          leads.map(({title,url})=>`- [${escape(title)}](<${url}>)`).join('\n'),
+        state:`${leads.length} source leads found; summary unverified`,citations:leads,unavailable:true};
+      return {
+        answer:attempted&&!providerUnavailable?'The web search didn’t return a sourced update I could use.':'Public web search was unavailable for this request.',
+        state:attempted&&!providerUnavailable?'no usable web sources':'web search unavailable',unavailable:true};
     }
     if(task.kind==='news'){
       const result=await news(task.question);
@@ -174,5 +180,5 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
   const answer=results.map(({label,result})=>`${results.length>1?'### '+label+'\n\n':''}${result?.answer??'I couldn’t check this source. The other results are shown separately.'}`).join('\n\n');
   return {status:results.some(entry=>entry.result)?'answered':'handoff',answer,citations,suggestedQuestions:[],activity,
     grounding:{source:account&&tasks.some(privateTask)?'account':'public-page-context',
-      webSearched:results.some(({result},index)=>tasks[index].kind==='web'&&Boolean(result))}};
+      webSearched:results.some(({result},index)=>tasks[index].kind==='web'&&Boolean(result?.citations?.length))}};
 }

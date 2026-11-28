@@ -171,4 +171,5 @@ test('general search does not treat an uncited tool result as a sourced answer',
  ]});
  const result=await searchSchoolWeb('Latest public updates about Elon Musk',{general:true});
  assert.equal(result.result,null);
+ assert.deepEqual(result.discoveredSources?.map(source=>source.url),['https://example.com/story']);
 });

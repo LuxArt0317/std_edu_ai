@@ -184,7 +184,7 @@ test('public-figure and grade history comparison resolves the public name and re
   plan:async()=>tasks,
   web:async(query:string)=>{
    assert.equal(query,'donald trump: check his latest actions');
-   return {result:null,attempted:true};
+   return {result:null,attempted:true,discoveredSources:[{title:'Public update',url:'https://example.com/update'}]};
   },
   readGrades:async(account:any,view:string)=>{
    assert.equal(account.user.id,'owner');
@@ -194,6 +194,7 @@ test('public-figure and grade history comparison resolves the public name and re
   compose:async()=>assert.fail('Cannot compare without public evidence'),
  });
  assert.match(result.answer,/Academic year 114, semester 2 · Database Design · 87/);
- assert.match(result.answer,/didn’t return a sourced update/);
+ assert.match(result.answer,/Public update.*example\.com\/update/);
+ assert.match(result.answer,/couldn’t verify a summary/);
  assert.match(result.answer,/overlap, that alone would not show what affected your grades/);
 });
