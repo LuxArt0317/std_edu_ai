@@ -81,3 +81,24 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #134: Verified exact Moodle material lookup for course 81787 and added source fallback for uncaptured content. Local only.
 
 - #135: Private production snapshot uploaded and readback verified. 47 courses and 114 pages, anonymous access denied. GitHub release verification pending.
+
+- #136: Fixed cross-course material lookup and records follow-ups. Verified both Bouncing Ball turns against the local import. Cloud work paused.
+
+- #139: Fixed narrow Student Leave and assistant layouts. Verified with a signed-in browser fixture at 320, 390, and 768px. Local only.
+
+- #140: Replayed the Windows Wi-Fi follow-ups locally. They reused captured evidence without web search. The official Windows detail page returned 403 in automated verification.
+
+- #141: Added the official school news endpoint and chat routing. Local API replay returned dated direct links using the explicit snapshot fallback because the upstream timed out.
+
+- #143: Local evidence reuse and weekly checklist implemented. Verified local HTTP reuse, signed-out handoff, fixture checklist, and exact-query reuse. No deployment.
+
+- #146: Implemented local compound routing, assignment fallback and activity cleanup. Guest HTTP and signed-in browser fixture replay verified. No deployment.
+
+- #147: Added the signed-in seven-turn conversation replay to local Answer Lab. Verified ordered history and visible reference turns. No deployment.
+
+- #152: Added bounded semantic planning for independent and dependent reads. Live planning and scoped fixture checks passed locally. No deployment.
+
+
+- #156 Prepared the assistant release candidate and enabled hosted replay seeding.
+
+- Issue #156: PR #157 packages the cloud release and hosted Evaluation Lab replay. The first Vercel Preview built. The full assistant evaluation still has 29 failing assertions after the routing fix, so production remains at 7b1de3b.

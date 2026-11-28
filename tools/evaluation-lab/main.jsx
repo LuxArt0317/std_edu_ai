@@ -1,3 +1,4 @@
+import {runConversationSequence} from './conversation-run.mjs';
 import {qualityOverview,matchesQuality,questionQuality,qualityTone} from './quality-summary.mjs';
 import {runParallelCases, createPacedDispatch} from "./parallel-runs.mjs";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -538,12 +539,21 @@ function App() {
           );
           const dispatched=[];
           const transport=createLabChatTransport({model,reasoning,hosted,authorization:signed?'Bearer '+signed.access_token:undefined,onDispatch:path=>dispatched.push(path)});
-          body = await askWebsiteAssistant({
-            userId:signed?.user.id,question:item.question,route:item.route,history:item.history||[],images,
-            signal:controller.signal,transport,
+          const ask=turn=>askWebsiteAssistant({
+            userId:signed?.user.id,route:item.route,images,
+            signal:controller.signal,transport,...turn,
             onProgress:step=>updateCaseActivity(item.id,state=>({...state,activity:[...state.activity.filter(value=>value.kind!==step.kind),step]})),
           });
-          statusCode=200;
+          if(item.sequence?.length){
+            const replay=await runConversationSequence(item.sequence,{
+              ask,history:item.history||[],signal:controller.signal,
+              onTurn:(turn,total)=>updateCaseActivity(item.id,state=>({...state,turn,total,activity:[]})),
+            });
+            ({body,statusCode,error:runError}=replay);
+          }else{
+            body=await ask({question:item.question,history:item.history||[]});
+            statusCode=200;
+          }
           execution={client:'website-assistant',authenticated:Boolean(signed),entryPoint:signed?'school-affairs-client':'public-client',route:item.route,dispatched};
         } catch (reason) {
           statusCode=reason.status||statusCode;
@@ -1181,9 +1191,9 @@ function App() {
                         </span>
                       )}
                     </div>
-                    <LabChatMessage message={{id: "question", role: "user", content: run && run.caseVersion !== row.version ? run.question : row.question, images: (run && run.caseVersion !== row.version ? run.attachments : row.attachments)?.map(file=>({name:file.name,dataUrl:attachmentUrl(file)}))}} />
+                    {!row.sequence?.length && <LabChatMessage message={{id: "question", role: "user", content: run && run.caseVersion !== row.version ? run.question : row.question, images: (run && run.caseVersion !== row.version ? run.attachments : row.attachments)?.map(file=>({name:file.name,dataUrl:attachmentUrl(file)}))}} />}
                     {busy && ['waiting','working'].includes(live[row.id]?.phase) ? (
-                      <LabChatMessage message={{id:"running-"+row.id,role:"assistant",content:live[row.id]?.phase==='waiting'?'Waiting for a request slot…':'',phase:"working",activity:live[row.id]?.activity||[]}} />
+                      <LabChatMessage message={{id:"running-"+row.id,role:"assistant",content:live[row.id]?.phase==='waiting'?'Waiting for a request slot…':live[row.id]?.turn?`Turn ${live[row.id].turn} of ${live[row.id].total}`:'',phase:"working",activity:live[row.id]?.activity||[]}} />
                     ) : run ? (
                       <>
                         <div className="answer-body">
@@ -1193,7 +1203,10 @@ function App() {
                               {run.error}
                             </div>
                           )}
-                          {run.response.answer ? (
+                          {run.response.sequence?.length ? run.response.sequence.map((turn,index)=><React.Fragment key={index}>
+                            <LabChatMessage message={{id:`question-${index}`,role:'user',content:turn.question}} />
+                            <LabChatMessage message={{id:`answer-${index}`,role:'assistant',content:turn.reply.answer,phase:'complete',activity:turn.reply.activity||[],result:turn.reply}} />
+                          </React.Fragment>) : run.response.answer ? (
                             <LabChatMessage message={{id:run.id,role:"assistant",content:run.response.answer,phase:"complete",activity:run.response.activity||[],result:run.response}} />
                           ) : (
                             <p className="muted">

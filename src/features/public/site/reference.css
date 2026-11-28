@@ -234,3 +234,20 @@
 
 .public-site-shell .reference-preview-notice.is-compact {position:fixed;top:auto;bottom:8px;left:8px;right:auto;max-width:calc(100% - 150px);border-radius:4px;padding:4px 8px;min-height:0;font-size:10px;z-index:80;box-shadow:0 1px 6px #0002;}
 .reference-preview-notice.is-compact span:nth-child(2) {display:none;}
+
+@media (width < 640px) {
+  .public-assistant-surface > header {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) calc(48px + env(safe-area-inset-right, 0px)) 12px calc(12px + env(safe-area-inset-left, 0px));
+  }
+  .public-assistant-surface > div:not([role="log"]),
+  .public-assistant-surface > [role="log"],
+  .public-assistant-surface > form {
+    padding-inline: calc(12px + env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-right, 0px));
+  }
+  .public-assistant-surface > [role="log"] { min-height: 0; padding-block: 12px; }
+  .public-assistant-surface > form { padding-block: 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+}
+
+.public-assistant-surface > .public-assistant-header {
+  padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px;
+}

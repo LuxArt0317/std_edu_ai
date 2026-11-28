@@ -135,3 +135,14 @@
   .leave-actions { margin: 18px 0 0; }
   .leave-table th, .leave-table td { min-width: 75px; }
 }
+
+@media (max-width: 650px) {
+  .leave-banner { flex-wrap: wrap; gap: 4px 12px; padding-block: 6px; }
+  .leave-breadcrumb { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .leave-content, .leave-form, .leave-row > *, .leave-table-scroll { min-width: 0; }
+  .leave-row :is(input:not([type="radio"]), textarea) { font-size: 16px; max-width: 100%; }
+  .leave-row :is(input[type="date"], input[type="tel"]), .leave-row textarea { width: 100%; }
+  .leave-row :is(input[type="date"], input[type="tel"]) { min-height: 44px; }
+  .leave-actions, .leave-period-buttons { flex-wrap: wrap; }
+  .leave-actions :is(button, a), .leave-period-buttons button { min-height: 44px; }
+}

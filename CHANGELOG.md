@@ -1,6 +1,54 @@
 # Changelog
 ## Unreleased
 
+- Include the signed-in conversation replay in the hosted Evaluation Lab (#156).
+- Find named imported Moodle materials across owned courses, including follow-up questions (#136).
+
+- Exclude marked demo records and wording throughout student chat (#155).
+
+
+- Read earlier imported terms for assignment follow-ups and omit irrelevant demo data from answers (#154).
+
+
+- Route ordinary and transposed assignment queries to the imported Moodle fallback (#153).
+
+
+- Plan parallel and dependent assistant reads for new combinations of questions (#152).
+
+
+- Simplify the campus assistant header and move account controls into a compact menu (#151).
+
+
+- Keep campus chatbot links inline and remove below-answer suggestions (#150).
+
+
+- Route grades and weekly priorities to separate scoped reads (#149).
+
+
+- Use native web citations for general public search answers (#148).
+
+
+- Add a seven-turn local Evaluation Lab replay from the signed-in QA transcript (#147).
+
+- Route mixed campus questions to independent sources and simplify chatbot activity (#146).
+
+- Save signed-in assistant transcript QA findings and replay criteria (#145).
+
+- Add separate local Swagger views for application APIs and the chatbot tool gateway (#144).
+
+- Reuse grounded chat evidence and show a signed-in weekly student checklist (#143).
+
+- Document the campus assistant capability roadmap and evaluation requirements (#142).
+
+- Answer general campus news questions from the official dated listing, with a labeled snapshot fallback (#141).
+
+
+- Reuse the captured campus wireless guide across device and location follow-ups (#140).
+
+
+- Improve the Student Leave form and campus assistant layout on narrow screens (#139).
+
+
 - Serve imported Moodle snapshots from private cloud storage for signed-in production owners (#135).
 
 

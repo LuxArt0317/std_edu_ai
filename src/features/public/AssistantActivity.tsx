@@ -56,7 +56,7 @@ export function ActivityTimeline({ message }: { message: Message }) {
       ? message.result.activity
       : fallback;
   const steps = assistantActivityTimeline(observed);
-  if (!steps.length && message.phase !== "working" && !message.result)
+  if (!steps.length && message.phase !== "working" && message.phase !== "error")
     return null;
   const working = message.phase === "working";
   const activeLabel = working

@@ -1,3 +1,8 @@
+import {dispatchCampusReads} from '../server/campusRequestDispatcher.js';
+import {answerWeeklyChecklist,isWeeklyChecklist} from '../server/assistantWeeklyChecklist.js';
+import {rememberTurnEvidence,reuseTurnEvidence,turnEvidenceKey} from '../server/assistantTurnEvidence.js';
+import {answerLatestSchoolNews} from '../server/schoolNews.js';
+import {moodleMaterialTitle} from '../server/moodleMaterialIntent.js';
 import {presentMoodleReply} from '../server/moodleCourseViews.js';
 import {answerSocialConversation} from '../server/socialConversation.js';
 import {openAssistantMemory} from '../server/assistantMemory.js';
@@ -356,27 +361,42 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
   }
   if(memory)history=memory.context(question,history);
   const stream=createAssistantStream(input?.stream===true,response);
+  const evidenceKey=hasProbe?null:turnEvidenceKey(value(request.headers['x-stu-conversation-id']),'account:'+account.user.id);
+  const reused=!(Array.isArray(input?.images)&&input.images.length)&&reuseTurnEvidence(evidenceKey,question);
+  if(reused){stream.send(200,reused);return;}
   const send=stream.send.bind(stream);let memoryPending=Promise.resolve();
-  stream.send=(status,payload)=>{memoryPending=(status===200?presentMoodleReply(account,payload):Promise.resolve(payload)).then(async presented=>{if(status===200&&memory)try{await memory.remember(question,presented);}catch{console.warn('Assistant memory save unavailable',{code:'memory_store_unavailable'});}send(status,presented);});};
+  stream.send=(status,payload)=>{memoryPending=(status===200?presentMoodleReply(account,payload):Promise.resolve(payload)).then(async presented=>{if(status===200&&memory)try{await memory.remember(question,presented);}catch{console.warn('Assistant memory save unavailable',{code:'memory_store_unavailable'});}if(status===200)rememberTurnEvidence(evidenceKey,presented);send(status,presented);});};
   try {
+  if(!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)&&isWeeklyChecklist(question)){
+    stream.send(200,await answerWeeklyChecklist(account,question,{deadline}));
+    return;
+  }
+  if(!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)){
+    const routed=await dispatchCampusReads({question,history,account,route,deadline,
+      allowPlanning:process.env.ASSISTANT_DISCOVERY_ENABLED==='true',
+      onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
+    if(routed){stream.send(200,routed);return;}
+    const news=await answerLatestSchoolNews(question);
+    if(news){stream.send(200,news);return;}
+  }
   // API tools reuse actual endpoint handlers and current caller auth. Probes and
   // image-specific workflows retain their established specialized boundaries.
   if(!hasProbe&&process.env.ASSISTANT_DISCOVERY_ENABLED==='true'&&!(Array.isArray(input?.images)&&input.images.length)){
-    const social=await answerSocialConversation({question,history,deadline,allowPublicWeb:true,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
+    const social=moodleMaterialTitle(question,history)?null:await answerSocialConversation({question,history,deadline,allowPublicWeb:true,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
     if(social){stream.send(200,social);return;}
   }
-  const identityQuestion=accountStatusContextQuestion(question,history);
+  const identityQuestion=moodleMaterialTitle(question,history)?null:accountStatusContextQuestion(question,history);
   if(!hasProbe&&identityQuestion&&accountStatusIntent(identityQuestion)!=='displayName'&&!(Array.isArray(input?.images)&&input.images.length)){
     try{stream.send(200,await answerAccountStatus({account,question,identityQuestion,history,route,deadline,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)}));}
     catch{stream.send(503,{error:'Your sign-in could not be checked. Please try again.'});}
     return;
   }
   if(process.env.ASSISTANT_DISCOVERY_ENABLED==='true'&&!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)){
-    const result=await answerWithApplicationApis({account,question,history,route,deadline,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)},{unified:true,maxSteps:12});
+    const result=await answerWithApplicationApis({account,question,history,route,deadline,evidenceKey,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)},{unified:true,maxSteps:12});
     if(result){stream.send(200,result);return;}
   }
   if(process.env.ASSISTANT_DISCOVERY_ENABLED!=='true'&&process.env.ASSISTANT_API_TOOLS_ENABLED==='true'&&!hasProbe&&!isAcademicGradesQuestion(question,route,history)&&!isNativeDtmGradeOnlyQuestion(question,route,history)&&!(Array.isArray(input?.images)&&input.images.length)){
-    const result=await answerWithApplicationApis({account,question,history,route,deadline,
+    const result=await answerWithApplicationApis({account,question,history,route,deadline,evidenceKey,
       onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
     if(result){stream.send(200,result);return;}
   }

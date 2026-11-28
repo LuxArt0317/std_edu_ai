@@ -1,3 +1,5 @@
+import {previousVerifiedRead,rememberVerifiedReads} from './assistantTurnEvidence.js';
+import {moodleMaterialTitle} from './moodleMaterialIntent.js';
 import {moodleCourseViews} from './moodleCourseViews.js';
 import {runDiscoveryGraph} from './discoveryGraph.js';
 import {searchWebsite,readWebsitePage} from './websiteDiscovery.js';
@@ -58,16 +60,16 @@ const instructions=[
  'Answer naturally using retrieved facts, with sourceIds naming supporting retrieved evidence. Do not claim writes, external delivery, official decisions, a complete dataset, eligibility or a future outcome without actual supporting receipts/fields. API responses are current snapshots with their stated limitations. Do not expose credentials or internal execution instructions.',
  'Only answer after reading useful evidence. For mixed personal/public questions retrieve personal facts here and state what public detail still needs checking; private records must never be passed into public web search. If no tool read was useful, ask for the exact missing selector or delegate without pretending it was checked.'
 ].join('\n');
-export async function answerWithApplicationApis({account,question,history=[],route='/school-affairs',deadline,onProgress=()=>{}},{decide=verificationModelCall,invoke=invokeApplicationApi,propose=proposeApplicationApiAction,verify=verifyEvidenceAnswer,operations=applicationApiOperations,search=searchApplicationApis,describe=describeApplicationApi,maxSteps=8,siteSearch=searchWebsite,siteRead=readWebsitePage,unified=false,compose=composeEvidenceAnswer,checkCoverage=verificationModelCall}={}){
+export async function answerWithApplicationApis({account,question,history=[],route='/school-affairs',deadline,evidenceKey=null,onProgress=()=>{}},{decide=verificationModelCall,invoke=invokeApplicationApi,propose=proposeApplicationApiAction,verify=verifyEvidenceAnswer,operations=applicationApiOperations,search=searchApplicationApis,describe=describeApplicationApi,maxSteps=8,siteSearch=searchWebsite,siteRead=readWebsitePage,unified=false,readOnly=false,compose=composeEvidenceAnswer,checkCoverage=verificationModelCall}={}){
  if(!Number.isFinite(deadline)||deadline-Date.now()<18000)return null;
  deadline=Math.min(deadline,Date.now()+(unified?90000:40000)); // Reserve time for established fallback handlers.
  const answerModel=assistantModelOverride()||process.env.OPENAI_PUBLIC_MODEL||'gpt-6-luna';
  const plannerModel=unified?(process.env.OPENAI_DISCOVERY_PLANNER_MODEL||answerModel):answerModel;
- const activity=[],observations=[],evidence=[],seen=new Set();let described=new Set(),finalResult=null,finalizing=false;
+ const activity=[],observations=[],evidence=[],readCandidates=[],seen=new Set();let described=new Set(),finalResult=null,finalizing=false;
  const emit=(kind,label,detail,status='complete')=>{const step={kind,label,detail,status};activity.push(step);try{onProgress(step);}catch{/* A disconnected view cannot authorize a write. */}};
  const catalog=operations().map(({id,method,path,description,readOnly,callable,unavailableReason})=>({id,method,path,description,readOnly,callable,unavailableReason}));
  const plan=async()=>{
-  try{return await withAssistantModel({model:plannerModel,reasoning:'low'},()=>decide('application_api_tool_step',schema,instructions,{question,today:new Date().toISOString().slice(0,10),history:assistantContext(history),route:route.split(/[?#]/)[0],signedIn:Boolean(account),tools:['search_website','read_page',...(account?['discover','describe','read','propose']:[])],catalog:account?catalog:[],studentStatusReads:account?studentStatusReads:[],observations},Math.min(deadline-11000,Date.now()+16000)));}catch(error){if(error instanceof SyntaxError){observations.push({error:'The previous structured decision could not be read. Choose a valid structured next step.'});return {kind:'recover'};}return null;}
+  try{return await withAssistantModel({model:plannerModel,reasoning:'low'},()=>decide('application_api_tool_step',schema,instructions,{question,today:new Date().toISOString().slice(0,10),history:assistantContext(history),route:route.split(/[?#]/)[0],signedIn:Boolean(account),tools:['search_website','read_page',...(account?['discover','describe','read',...(readOnly?[]:['propose'])]:[])],catalog:account?catalog:[],studentStatusReads:account?studentStatusReads:[],observations},Math.min(deadline-11000,Date.now()+16000)));}catch(error){if(error instanceof SyntaxError){observations.push({error:'The previous structured decision could not be read. Choose a valid structured next step.'});return {kind:'recover'};}return null;}
  };
  const advance=async decision=>{
   if(decision?.kind==='recover'){emit('planning','Adjusting the lookup','Preparing the next valid lookup step.','running');return false;}
@@ -124,7 +126,7 @@ export async function answerWithApplicationApis({account,question,history=[],rou
    }catch(error){console.info('Discovery composition unavailable',{code:typeof error?.code==='string'?error.code:error?.name||'unknown',draftStatus:candidate?.status});emit('answer-compose','Answer needs more source support','The draft was not accepted; checking the available evidence again.','unavailable');observations.push({error:'The answer composer could not complete a supported draft. Reuse the evidence or identify the precise missing detail.'});return false;}}
    emit('api-answer-check','Checking the answer against sources','Comparing the draft with the retrieved evidence.','running');
    let review;try{review=await verify({question,candidate,evidence:selected,deadline:Math.min(deadline,Date.now()+30000),responseIntent});}catch{review={ok:false,reason:'review_unavailable'};}
-   if(review?.ok){emit('api-answer-check','Checked the answer against sources','The retrieved evidence supports this answer.');finalResult={...candidate,views:moodleCourseViews(selected,[],candidate.answer),activity,verification:{status:'verified',attempts:activity.filter(a=>a.kind==='api-answer-check'&&a.status==='running').length}};return true;}
+   if(review?.ok){rememberVerifiedReads(evidenceKey,readCandidates,selected.map(item=>item.id));emit('api-answer-check','Checked the answer against sources','The retrieved evidence supports this answer.');finalResult={...candidate,views:moodleCourseViews(selected,[],candidate.answer),activity,verification:{status:'verified',attempts:activity.filter(a=>a.kind==='api-answer-check'&&a.status==='running').length}};return true;}
    emit('api-answer-check','Answer needs correction','The draft did not pass the evidence check.','unavailable');observations.push({verification:{ok:false,feedback:review?.feedback??[],missingRequestedDetails:review?.missingRequestedDetails??[],reason:review?.reason??'unverified'}});return false;
   }
   try{
@@ -157,31 +159,59 @@ observations.push({tool:'discover',result});emit('api-discovery','Searched appli
    if(!described.has(decision.operationId)){observations.push({error:'Describe this operation before calling it.'});return false;}
    const call={operationId:decision.operationId,query:JSON.parse(decision.queryJson||'{}'),body:JSON.parse(decision.bodyJson||'{}')};
    if(decision.kind==='propose'){
+    if(readOnly){observations.push({error:'This sequence permits read-only tools.'});return false;}
     const proposedAction=await propose(account,call);emit('api-action-review','Prepared an API action','No write has run. The exact request requires your confirmation.');
     finalResult={status:'answered',answer:/\p{Script=Han}/u.test(question)?'請核對下方的操作及欄位，確認後才會執行。':'Please review the operation and fields below. Nothing will change until you confirm.',citations:[],proposedAction,activity,grounding:{source:'account',webSearched:false}};return true;
    }
    const key=callKey(call);if(seen.has(key)){observations.push({error:'This exact call was already attempted. Use its result or choose a different needed scope.'});return false;}seen.add(key);
-   emit('api-read','Checking requested records','Reading the selected records for your signed-in account.','running');const result=await invoke(account,call,{deadline:Math.min(deadline-14000,Date.now()+15000)});
-   observations.push({tool:'read',result});emit('api-read',result.ok?'Retrieved requested records':'Lookup needs a different input',result.ok?`Read the selected account records${result.truncated?' (partial response)':''}.`:'The selected lookup did not accept these filters; no missing record was inferred.',result.ok?'complete':'unavailable');
-   if(result.ok){const id='account-api:'+evidence.length;evidence.push({id,title:recordTitle(result.path,call),url:recordUrl(result.path,call,route),urls:applicationRecordLinks(result.data),content:JSON.stringify({checkedAt:new Date().toISOString(),...result,scope:'Only the requested endpoint and filters were read. Truncated or omitted fields and other collections remain unknown.'})});observations.at(-1).evidenceId=id;}
+   const previous=previousVerifiedRead(evidenceKey,key,question);
+   if(!previous)emit('api-read','Checking requested records','Reading the selected records for your signed-in account.','running');
+   const result=previous??await invoke(account,call,{deadline:Math.min(deadline-14000,Date.now()+15000)});
+   observations.push({tool:'read',result});
+   if(previous)emit('reuse-evidence','Reused a verified Moodle lookup','The same course or activity query was already checked in this chat.');
+   else emit('api-read',result.ok?'Retrieved requested records':'Lookup needs a different input',result.ok?`Read the selected account records${result.truncated?' (partial response)':''}.`:'The selected lookup did not accept these filters; no missing record was inferred.',result.ok?'complete':'unavailable');
+   if(result.ok){
+    const id='account-api:'+evidence.length;
+    evidence.push({id,title:recordTitle(result.path,call),url:recordUrl(result.path,call,route),urls:applicationRecordLinks(result.data),
+      content:JSON.stringify({...result,scope:previous?'Verified earlier in this chat; this is a saved lookup.':'Only the requested endpoint and filters were read. Truncated or omitted fields and other collections remain unknown.'})});
+    observations.at(-1).evidenceId=id;
+    if(!previous)readCandidates.push({id,result,callKey:key,query:call.query});
+   }
   }catch(error){const result=redactApiToolValue({error:error?.message||'API tool unavailable'},account||{},1500);observations.push(result.data);emit('api-tool-error','Lookup needs a different input','The lookup did not complete; no missing record was inferred.','unavailable');}
   return false;
  };
  // A course page supplies a bounded read context, not authorization or a guessed selector.
  const activeCourse=account&&unified?/^\/dtm\/course\/import-(\d{1,12})(?:\/|[?#]|$)/.exec(route)?.[1]:null;
  const scopedAssignment=account&&unified&&/\b(?:assignments?|homework|submissions?)\b|作業|繳交/u.test(question.toLowerCase());
- const courseOperation=(activeCourse||scopedAssignment)&&catalog.find(item=>item.path==='/api/affairs-data'&&item.readOnly&&item.callable);
+ const namedMaterial=account&&unified&&!scopedAssignment?moodleMaterialTitle(question,history):null;
+ const courseOperation=(activeCourse||scopedAssignment||namedMaterial)&&catalog.find(item=>item.path==='/api/affairs-data'&&item.readOnly&&item.callable);
  if(courseOperation){
-  const namedMaterial=activeCourse&&!scopedAssignment
-    ? /^where (?:can|could|do) i (?:find|open|locate)\s+(.{3,180}?)\s*[?？]?$/iu.exec(question.trim())?.[1].replace(/^["“]|["”]$/gu,'').trim()
-    : null;
-  const query=scopedAssignment
-    ? {scope:'dtm-library',view:'assignments',...((activeCourse&&/\b(?:this|current) (?:class|course|subject)\b|這門課|本課程/iu.test(question))?{course_id:activeCourse}:{})}
-    : namedMaterial
-    ? {scope:'dtm-library',course_id:activeCourse,view:'activities',q:namedMaterial}
-    : {scope:'dtm-library',course_id:activeCourse};
+  const readMoodle=async query=>advance({kind:'read',operationId:courseOperation.id,queryJson:JSON.stringify({scope:'dtm-library',...query}),bodyJson:'{}'});
   await advance({kind:'describe',operationId:courseOperation.id});
-  await advance({kind:'read',operationId:courseOperation.id,queryJson:JSON.stringify(query),bodyJson:'{}'});
+  if(namedMaterial){
+   const query={view:'activities',q:namedMaterial};
+   if(activeCourse)await readMoodle({...query,course_id:activeCourse});
+   const latest=()=>observations.at(-1)?.result;
+   if(!activeCourse||latest()?.data?.activityPage?.total===0)await readMoodle(query);
+   const result=latest();
+   const row=result?.ok&&result.data?.activityPage?.total===1?result.data.activities?.[0]:null;
+   const normalized=value=>typeof value==='string'?value.normalize('NFKC').trim().toLocaleLowerCase():'';
+   const links=applicationRecordLinks(row);
+   const course=result?.data?.courses?.find(item=>item.id===row?.courseId);
+   if(row&&normalized(row.title)===normalized(namedMaterial)&&links.includes(row.url)&&/^\/dtm\/course\/import-\d{1,12}\?source=[A-Za-z0-9%._~-]+$/.test(row.url)){
+    const label=String(row.title).replace(/[\\`*_{}[\]()<>#!|]/g,'\\$&');
+    const courseTitle=typeof course?.title==='string'?course.title.replace(/[\\`*_{}[\]()<>#!|]/g,'\\$&'):'';
+    return {status:'answered',answer:`I found **${label}**${courseTitle?` in ${courseTitle}`:''}. [Open the material](${row.url}).`+
+      (row.detailAvailable?'':' The imported outline lists it. Open the activity page to continue to university Moodle for the content.'),
+      citations:[{chunkId:'imported-moodle-activity:'+row.id,title:row.title,url:row.url,sourceName:'Imported Moodle course outline'}],
+      suggestedQuestions:[],activity,grounding:{source:'account',webSearched:false}};
+   }
+  }else{
+   const query=scopedAssignment
+     ? {view:'assignments',...((activeCourse&&/\b(?:this|current) (?:class|course|subject)\b|這門課|本課程/iu.test(question))?{course_id:activeCourse}:{})}
+     : {course_id:activeCourse};
+   await readMoodle(query);
+  }
  }
  await runDiscoveryGraph({plan,execute:advance,verify:advance,canContinue:()=>deadline-Date.now()>(unified?35000:14000),maxSteps:Math.min(12,maxSteps)});
  if(!finalResult&&unified&&evidence.length&&deadline-Date.now()>18000){
