@@ -444,6 +444,7 @@ export function createResearchAssistantHandler(dependencies = {}) {
         }
         const routed = !input.images.length && await dispatchCampusReads({
             question:input.question,history:input.history,deadline:assistantRequestDeadline(Date.now()),
+            allowPlanning:process.env.ASSISTANT_DISCOVERY_ENABLED==='true',
             onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status),
         });
         if(routed){stream.send(200,routed);return;}

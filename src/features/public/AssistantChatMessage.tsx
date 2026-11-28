@@ -62,7 +62,7 @@ export function AssistantChatMessage({message, embedded=false, english=false, ac
                 courseView?<><AssistantMarkdown>{intro}</AssistantMarkdown><AssistantCourseResults view={courseView}/><details className="assistant-full-answer"><summary>Full written answer</summary><AssistantMarkdown>{message.content}</AssistantMarkdown></details></>:<AssistantMarkdown>{message.content}</AssistantMarkdown>
               )}
               {message.result?.modelSettings&&<p className="text-xs text-muted-foreground">Model setting: {message.result.modelSettings.model} · Thinking: {message.result.modelSettings.thinking}</p>}
-              {message.result?.grounding?.source === "web" && <p className="text-xs text-muted-foreground">Found online · See sources below.</p>}
+              {message.result?.grounding?.source === "web" && <p className="text-xs text-muted-foreground">Found online</p>}
               {message.result?.verification && <p className="text-xs text-muted-foreground">
                 {message.result.verification.status === 'verified'
                   ? message.result.grounding?.source === 'general-guidance'

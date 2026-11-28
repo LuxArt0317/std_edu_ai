@@ -65,14 +65,14 @@ async function within(deadline,callback){
   }finally{clearTimeout(timer);}
 }
 
-export async function dispatchCampusReads({question,history=[],account=null,route='/',deadline,onProgress=()=>{}}, {
+export async function dispatchCampusReads({question,history=[],account=null,route='/',deadline,allowPlanning=true,onProgress=()=>{}}, {
   web=searchSchoolWeb,news=answerLatestSchoolNews,readGrades=loadOwnAcademicGrades,readMoodle=readLibrary,readTracker=loadOwnOpenAssignments,checklist=answerWeeklyChecklist,plan=planCampusSequence,readWithAgent=answerWithApplicationApis,compose=verificationModelCall,
 }={}){
   const earlier=/^(?:(?:how|hwo|what) about (?:my |the )?|show (?:me )?(?:my |the )?)?(?:older|earlier|past|previous) (?:moodle |dtm )?assignments$/i.test(trim(question));
   const shortcut=earlier?[{kind:'assignments',moodleOnly:true,earlier:true}]:campusReadTasks(question);
   const wireless=!shortcut&&publicWirelessFollowUp(question,history);
   if(wireless)return wireless;
-  const tasks=shortcut??await plan(question,deadline);
+  const tasks=shortcut??(allowPlanning?await plan(question,deadline):null);
   if(!tasks)return null;
   const until=Math.min(deadline,Date.now()+(shortcut?26000:55000));
   const privateTask=task=>['grades','assignments','priorities','account'].includes(task.kind);
