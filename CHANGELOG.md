@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Fall back to owned Moodle course scores when the general grade lookup cannot find transcript grades (#159).
+
 - Keep retrieved public source links visible when a mixed lookup cannot verify a summary (#159).
 
 - Resolve public references and preserve transcript results in mixed grade comparisons (#159).

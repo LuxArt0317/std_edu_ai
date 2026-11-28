@@ -50,7 +50,7 @@ export function campusReadTasks(question) {
     return null;
   });
   if(tasks.some(task=>!task)||new Set(tasks.map(task=>task.kind)).size!==tasks.length)return null;
-  if(tasks.length===1&&!['wifi','assignments'].includes(tasks[0].kind))return null;
+  if(tasks.length===1&&!['wifi','assignments','grades'].includes(tasks[0].kind))return null;
   return tasks;
 }
 
@@ -70,6 +70,9 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
 }={}){
   const earlier=/^(?:(?:how|hwo|what) about (?:my |the )?|show (?:me )?(?:my |the )?)?(?:older|earlier|past|previous) (?:moodle |dtm )?assignments$/i.test(trim(question));
   const shortcut=earlier?[{kind:'assignments',moodleOnly:true,earlier:true}]:campusReadTasks(question);
+  // Keep explicit transcript and Moodle page queries with their existing scoped handlers.
+  if(shortcut?.length===1&&shortcut[0].kind==='grades'&&
+    (/\btranscript\b/i.test(question)||/^\/(?:dtm\/(?:course|grades)(?:[/?#]|$)|school-affairs\/services\/13-1(?:[/?#]|$))/.test(route)))return null;
   const wireless=!shortcut&&publicWirelessFollowUp(question,history);
   if(wireless)return wireless;
   const tasks=shortcut??(allowPlanning?await plan(question,deadline):null);
@@ -124,15 +127,35 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     if(task.kind==='grades'){
       const result=await readGrades(account,'transcript',{deadline:until}).catch(()=>null);
       const records=result?.academicGrades?.records;
-      if(!Array.isArray(records))return {
-        answer:`I couldn’t load your transcript. [Open your transcript](${transcript}).`,
-        state:'transcript unavailable',unavailable:true,citations:[]};
-      const rows=records.filter(row=>row.recordKind==='transcript'&&!['sample','demo','local_demo'].includes(row.sourceMode));
-      return {answer:(rows.length?rows.slice(0,12).map(row=>`- ${row.academicYear&&row.semester?`Academic year ${row.academicYear}, semester ${row.semester} · `:''}${escape(row.courseTitle)} · ${escape(row.gradeText??'No grade recorded')}`).join('\n')+
-        (rows.length>12?`\n\nShowing 12 of ${rows.length} returned transcript rows.`:'')
-        :records.length?'I couldn’t confirm any grades from the saved transcript. Other grade sources may have records.'
-        :'The saved transcript returned no grade rows. Other grade sources may have records.')+`\n\n[Open your transcript](${transcript}).`,
-        state:rows.length?'records found':records.length?'no eligible transcript rows':'empty transcript',unavailable:!rows.length,citations:[citation('Academic transcript',transcript)]};
+      const rows=(records??[]).filter(row=>row.recordKind==='transcript'&&
+        !['sample','demo','local_demo'].includes(row.sourceMode)&&String(row.gradeText??'').trim());
+      const transcriptSource=citation('Academic transcript',transcript);
+      if(rows.length)return {
+        answer:rows.slice(0,12).map(row=>`- ${row.academicYear&&row.semester?`Academic year ${row.academicYear}, semester ${row.semester} · `:''}${escape(row.courseTitle)} · ${escape(row.gradeText)}`).join('\n')+
+          (rows.length>12?`\n\nShowing 12 of ${rows.length} returned transcript rows.`:'')+`\n\n[Open your transcript](${transcript}).`,
+        state:'transcript grades found',citations:[transcriptSource]};
+      const transcriptOutcome=!Array.isArray(records)?'I couldn’t load your transcript.':records.length
+        ?'I couldn’t confirm any grades from the saved transcript.':'The saved transcript returned no grade rows.';
+      const sources=Array.isArray(records)?[transcriptSource]:[];
+      const library=await readMoodle(account,{view:'grades'}).catch(()=>null);
+      const moodleGrades='/dtm/grades';
+      const heading=`${transcriptOutcome} [Open your transcript](${transcript}).\n\n`;
+      if(!library?.enabled)return {
+        answer:heading+`I couldn’t load your saved Moodle grades. [Open Moodle grades](${moodleGrades}).`,
+        state:'Moodle grade lookup unavailable',unavailable:true,citations:sources};
+      const courses=library.courses.filter(course=>/^\d{1,12}$/.test(course.id)&&
+        String(course.gradeText??'').trim()&&!/^[-–—]+$/.test(String(course.gradeText).trim()));
+      if(!courses.length)return {
+        answer:heading+`The saved Moodle view had no course totals to show. [Open Moodle grades](${moodleGrades}).`,
+        state:'no saved grades found',unavailable:true,citations:[...sources,citation('Moodle grades',moodleGrades)]};
+      const lines=courses.slice(0,12).map(course=>
+        `- [${escape(course.title)}](/dtm/course/import-${course.id}/grades)`+
+        (course.term?` · ${escape(course.term)}`:'')+` · ${escape(course.gradeText)}`+
+        (course.percentageText?` (${escape(course.percentageText)})`:''));
+      return {answer:heading+'Here are the course totals I found in your saved Moodle grade reports. These are Moodle scores, separate from your academic transcript.\n\n'+
+        lines.join('\n')+(courses.length>12?`\n\nShowing 12 of ${courses.length} saved course totals.`:'')+
+        `\n\n[Open Moodle grades](${moodleGrades}).`,
+        state:'Moodle course totals found',citations:[...sources,citation('Moodle grades',moodleGrades)]};
     }
     const courseId=task.courseOnly?/^\/dtm\/course\/import-(\d{1,12})(?:[/?#]|$)/.exec(route)?.[1]:null;
     if(task.courseOnly&&!courseId)return {answer:'Open the imported Moodle course you want to check, or name the course.',state:'course needed',unavailable:true,citations:[]};

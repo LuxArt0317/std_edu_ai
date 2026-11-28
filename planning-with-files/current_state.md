@@ -205,3 +205,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #159: Fixed mixed public lookups and transcript comparisons. Replayed the reported prompt with controlled sources. Production was not changed.
 
 - #159 follow-up: Keep public source leads visible alongside successfully retrieved transcript rows when comparison is unavailable.
+
+- #159: Added Moodle fallback for general grade questions. Verified 16 local dispatcher and database checks, including empty and failed transcript reads and guest isolation.

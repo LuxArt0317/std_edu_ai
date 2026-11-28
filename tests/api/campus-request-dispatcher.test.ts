@@ -75,6 +75,7 @@ test('grades and priorities are separate reads and an empty transcript keeps the
  assert.deepEqual(campusReadTasks(q)?.map(task=>task.kind),['grades','priorities']);
  const reply=await dispatchCampusReads({question:q,account,deadline:deadline()},{
   readGrades:async()=>({academicGrades:{records:[]}}),
+  readMoodle:async()=>({enabled:true,courses:[]}),
   checklist:async(owner:unknown)=>{assert.equal(owner,account);return {status:'answered',answer:'Priority checklist fixture.',citations:[]};},
  });
  assert.match(reply.answer,/no grade rows/);
@@ -197,4 +198,37 @@ test('public-figure and grade history comparison resolves the public name and re
  assert.match(result.answer,/Public update.*example\.com\/update/);
  assert.match(result.answer,/couldn’t verify a summary/);
  assert.match(result.answer,/overlap, that alone would not show what affected your grades/);
+});
+
+test('grade fallback shows owned Moodle totals after empty or failed transcript reads',async()=>{
+ for(const transcriptFails of [false,true]){
+  const calls:string[]=[];
+  const reply=await dispatchCampusReads({question:'what are my grades?',account,deadline:deadline()},{
+   readGrades:async()=>{
+    calls.push('transcript');
+    if(transcriptFails)throw Error('private internal error');
+    return {academicGrades:{records:[]}};
+   },
+   readMoodle:async(owner:unknown,query:unknown)=>{
+    assert.equal(owner,account);
+    assert.deepEqual(query,{view:'grades'});
+    calls.push('Moodle');
+    return {enabled:true,courses:[
+      {id:'81787',title:'Statistics II',term:'114學年度第2學期',gradeText:'126/130',percentageText:'96.92%'},
+      {id:'81788',title:'Unknown total',gradeText:'-'},
+    ]};
+   },
+  });
+  assert.deepEqual(calls,['transcript','Moodle']);
+  assert.match(reply.answer,transcriptFails?/couldn’t load your transcript/:/no grade rows/);
+  assert.match(reply.answer,/Statistics II\]\(\/dtm\/course\/import-81787\/grades\).*126\/130/);
+  assert.match(reply.answer,/Moodle scores, separate from your academic transcript/);
+  assert.doesNotMatch(reply.answer,/Unknown total|private internal error/);
+ }
+});
+
+test('guest grade questions perform no transcript or Moodle reads',async()=>{
+ const fail=async()=>assert.fail('Unexpected guest grade lookup');
+ const reply=await dispatchCampusReads({question:'what are my grades?',deadline:deadline()},{readGrades:fail,readMoodle:fail});
+ assert.match(reply.answer,/Sign in to School Affairs/);
 });
