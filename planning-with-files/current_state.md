@@ -207,3 +207,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #159 follow-up: Keep public source leads visible alongside successfully retrieved transcript rows when comparison is unavailable.
 
 - #159: Added Moodle fallback for general grade questions. Verified 16 local dispatcher and database checks, including empty and failed transcript reads and guest isolation.
+
+- #159: Grade-history fallback now branches to Moodle and released assessments in parallel. 33 local checks passed.

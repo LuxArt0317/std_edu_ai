@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Use a LangGraph fallback to gather Moodle totals and released assessments in parallel when grade history needs additional sources (#159).
+
 - Fall back to owned Moodle course scores when the general grade lookup cannot find transcript grades (#159).
 
 - Keep retrieved public source links visible when a mixed lookup cannot verify a summary (#159).

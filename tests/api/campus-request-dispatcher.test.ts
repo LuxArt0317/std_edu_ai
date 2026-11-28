@@ -55,6 +55,7 @@ test('public Wi-Fi uses no private records, and an unavailable tracker falls bac
  for(const readTracker of [async()=>({rows:[]}),async()=>{throw Error('offline');}]){
   const reply=await dispatchCampusReads({question:'can you check for my latest assignments',account,deadline:deadline()},{
    readTracker,
+   readAssessments:async()=>{calls.push('assessments');return {complete:true,grades:[{sourceMode:'verified',label:'Midterm',score:81,maximum:100}]};},
    readMoodle:async(owner:unknown,query:unknown)=>{
     assert.equal(owner,account);assert.deepEqual(query,{view:'assignments'});imports++;
     return {enabled:true,assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}},assignments:[
@@ -209,6 +210,7 @@ test('grade fallback shows owned Moodle totals after empty or failed transcript 
     if(transcriptFails)throw Error('private internal error');
     return {academicGrades:{records:[]}};
    },
+   readAssessments:async()=>{calls.push('assessments');return {complete:true,grades:[{sourceMode:'verified',label:'Midterm',score:81,maximum:100}]};},
    readMoodle:async(owner:unknown,query:unknown)=>{
     assert.equal(owner,account);
     assert.deepEqual(query,{view:'grades'});
@@ -219,7 +221,9 @@ test('grade fallback shows owned Moodle totals after empty or failed transcript 
     ]};
    },
   });
-  assert.deepEqual(calls,['transcript','Moodle']);
+  assert.equal(calls[0],'transcript');
+  assert.deepEqual(calls.slice(1).sort(),['Moodle','assessments']);
+  assert.match(reply.answer,/Midterm · 81\/100/);
   assert.match(reply.answer,transcriptFails?/couldn’t load your transcript/:/no grade rows/);
   assert.match(reply.answer,/Statistics II\]\(\/dtm\/course\/import-81787\/grades\).*126\/130/);
   assert.match(reply.answer,/Moodle scores, separate from your academic transcript/);
@@ -231,4 +235,15 @@ test('guest grade questions perform no transcript or Moodle reads',async()=>{
  const fail=async()=>assert.fail('Unexpected guest grade lookup');
  const reply=await dispatchCampusReads({question:'what are my grades?',deadline:deadline()},{readGrades:fail,readMoodle:fail});
  assert.match(reply.answer,/Sign in to School Affairs/);
+});
+
+test('grade-history graph keeps successful sources when another branch fails',async()=>{
+ const reply=await dispatchCampusReads({question:'show all my grades over time',account,deadline:deadline()},{
+  readGrades:async()=>({academicGrades:{records:[{recordKind:'transcript',courseTitle:'Database Design',gradeText:'87'}]}}),
+  readMoodle:async()=>{throw Error('Moodle store unavailable');},
+  readAssessments:async()=>({complete:true,grades:[{sourceMode:'verified',label:'Final exam',score:91,maximum:100}]}),
+ });
+ assert.match(reply.answer,/Database Design · 87/);
+ assert.match(reply.answer,/couldn’t load your saved Moodle grades/);
+ assert.match(reply.answer,/Final exam · 91/);
 });
