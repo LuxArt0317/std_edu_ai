@@ -5,8 +5,8 @@ import {assistantFetch,type AssistantTransport} from './assistantTransport';
 import {sanitizeAssistantPreferences,type AssistantPreferences} from './assistantPreferences.js';
 
 /** The single chat entry point used by both the website and Answer Lab. */
-export function askWebsiteAssistant({userId,question,history=[],signal,images=[],route='',onProgress,transport,preferences}: {
- userId?:string|null; question:string;history?:Array<{role:string;content:string}>;signal?:AbortSignal;
+export function askWebsiteAssistant({userId,conversationId,question,history=[],signal,images=[],route='',onProgress,transport,preferences}: {
+ userId?:string|null; conversationId?:string; question:string;history?:Array<{role:string;content:string}>;signal?:AbortSignal;
  images?:Array<{name:string;dataUrl:string}>;route?:string;onProgress?:(step:AssistantProgress)=>void;transport?:AssistantTransport;preferences?:AssistantPreferences;
 }):Promise<AssistantResponse>{
  const memory=localAssistantMemoryEnabled()&&!transport&&!userId?createAssistantMemory(userId||null):undefined;
@@ -19,12 +19,17 @@ export function askWebsiteAssistant({userId,question,history=[],signal,images=[]
  const ask=(selectedTransport?:AssistantTransport)=>userId
    ? askSchoolAffairsAssistant(userId,question,history,signal,images,route,onProgress,selectedTransport)
    : askCampusAssistant(question,history,signal,images,route,onProgress,selectedTransport);
- if(!preferences)return ask(transport).then(remember);
+ const chatTransport:AssistantTransport|undefined=conversationId?{fetch:(input,init)=>{
+  const headers=new Headers(init?.headers);
+  headers.set('X-STU-Conversation-ID',conversationId);
+  return assistantFetch(input,{...init,headers},transport);
+ }}:transport;
+ if(!preferences)return ask(chatTransport).then(remember);
  let confirmed:AssistantPreferences|undefined;
  const selected:AssistantTransport={fetch:async(input,init)=>{
   const headers=new Headers(init?.headers);
   headers.set('X-STU-Assistant-Model',preferences.model);headers.set('X-STU-Assistant-Thinking',preferences.thinking);
-  const response=await assistantFetch(input,{...init,headers},transport);
+  const response=await assistantFetch(input,{...init,headers},chatTransport);
   if(response.ok){
    const model=response.headers?.get?.('x-stu-assistant-model'),thinking=response.headers?.get?.('x-stu-assistant-thinking');
    if(preferences.model!=='auto'&&model!==preferences.model||preferences.thinking!=='auto'&&thinking!==preferences.thinking)

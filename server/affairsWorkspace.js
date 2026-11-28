@@ -613,3 +613,44 @@ export async function loadOwnReleasedAssessments(account,{deadline=Date.now()+12
   return {id:row.id,label:row.label,score:Number(row.score),maximum:Number(row.maximum),sourceMode:row.source_mode,releasedAt:row.released_at,courseCode:typeof course?.code==='string'?course.code:null,courseTitle:typeof course?.title==='string'?course.title:null,term:typeof term?.label==='string'?term.label:null};
  })};
 }
+
+/** Read the caller's open tracked work without loading unrelated account data. */
+export async function loadOwnOpenAssignments(account,{deadline=Date.now()+12000}={}) {
+  const userId=account.user.id;
+  const scoped={...account,requestDeadline:deadline};
+  const students=await request(scoped,'affairs_students',{query:{
+    select:'id,user_id',user_id:'eq.'+userId,limit:2,
+  }});
+  if(!Array.isArray(students)||students.length>1||students.some(row=>row.user_id!==userId))
+    throw Error('The student linkage could not be verified.');
+  if(!students.length)return {rows:[],partial:false};
+  const {id}=students[0];
+  if(typeof id!=='string'||!chargeUuid.test(id))throw Error('Invalid student record.');
+  const rows=await request(scoped,'affairs_assignments',{query:{
+    select:'id,student_id,title,due_at,status,source_mode',student_id:'eq.'+id,
+    status:'eq.open',source_mode:'neq.sample',order:'due_at.asc.nullslast,id.asc',limit:101,
+  }});
+  if(!Array.isArray(rows)||rows.some(row=>row.student_id!==id))throw Error('Ownership could not be verified.');
+  return {rows:rows.filter(row=>row.status==='open'&&row.source_mode!=='sample').slice(0,100),partial:rows.length>100};
+}
+
+/** Narrow owner-scoped checklist reads. A failed source stays distinct from an empty source. */
+export async function loadOwnWeeklyRecords(account, {deadline=Date.now()+12000}={}) {
+  const userId=account.user.id;
+  const scoped={...account,requestDeadline:deadline};
+  const owned=async(table,select,filters={})=>{
+    const rows=await request(scoped,table,{query:{select,user_id:'eq.'+userId,...filters,limit:101}});
+    if(!Array.isArray(rows)||rows.some(row=>row.user_id!==userId))throw Error('Ownership could not be verified.');
+    return {rows:rows.slice(0,100),partial:rows.length>100};
+  };
+  const results=await Promise.allSettled([
+    loadOwnOpenAssignments(scoped,{deadline}),
+    loadOwnAffairsCharges(scoped,{deadline}).then(value=>({rows:value.charges,partial:false})),
+    owned('affairs_service_records','id,user_id,status,starts_on,ends_on,affairs_service_requests(status)',
+      {service_key:'eq.leave',record_type:'eq.leave',order:'starts_on.desc,id.asc'}),
+    owned('affairs_tasks','id,user_id,title,due_at,completed_at,source_mode',
+      {completed_at:'is.null',source_mode:'neq.sample',order:'due_at.asc.nullslast,id.asc'}),
+  ]);
+  return Object.fromEntries(['assignments','fees','leave','tasks'].map((key,index)=>[key,
+    results[index].status==='fulfilled'?results[index].value:null]));
+}

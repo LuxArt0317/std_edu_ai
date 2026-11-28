@@ -28,6 +28,7 @@ const {generateWebsiteDiscovery}=await import('../server/websiteDiscoveryBuild.j
 await generateWebsiteDiscovery(root);
 if(process.env.ASSISTANT_EMBEDDINGS_ENABLED==='true')await import('./compile-discovery-embeddings.mjs');
 await generateApplicationApis(root);
+const {serveLocalApiDocumentation}=await import('../server/localApiDocumentation.js');
 process.env.VERCEL_ENV='development';
 process.env.STU_LOCAL_CAPTURE_ORIGIN=`http://127.0.0.1:${port}`;
 const {default:configFactory}=await import('../vite.config.ts');
@@ -53,6 +54,7 @@ const server=http.createServer(async(req,res)=>{
       const {importLibrary}=await import('../server/local-dtm/store.js');const result=await importLibrary(account,JSON.parse(raw));res.end(JSON.stringify(result));
     }catch(error){res.writeHead(error.status||400);res.end(JSON.stringify({error:error.status===401?'Sign in again.':error.message==='Invalid or oversized Moodle import.'?error.message:'Moodle import failed validation or access checks.'}));}return;
   }
+  if(serveLocalApiDocumentation(req,res,url.pathname))return;
   if(url.pathname.startsWith('/__evaluation_lab/'))return evaluationLab(req,res);
   if(url.pathname==='/evaluation-lab'||url.pathname==='/evaluation-lab/'){res.writeHead(302,{Location:'/tools/evaluation-lab/index.html'+url.search});res.end();return;}
   if(!url.pathname.startsWith('/api/'))return vite.middlewares(req,res);

@@ -1,3 +1,4 @@
+import {conversationSample} from './conversation-sample.mjs';
 import {accountJudgeCaseSnapshot} from '../../server/accountJudgeEvidence.js';
 import {prepareEvaluationJudgeContext} from './judge-context.mjs';
 import {sanitizeRunExecution} from './run-execution.mjs';
@@ -53,12 +54,14 @@ export function createEvaluationLab(root, options = {}) {
       return "unknown";
     }
   };
+  const referenceCases=()=>[...evaluationLabCases(),conversationSample];
+  const referenceVersion=faqImportVersion+'-conversation-v1';
   async function load() {
     if (options.storage) {
       return (
         (await options.storage.load()) || {
           version: 1,
-          cases: evaluationLabCases(),
+          cases: referenceCases(),
           runs: [],
         }
       );
@@ -67,7 +70,7 @@ export function createEvaluationLab(root, options = {}) {
       return JSON.parse(await readFile(filename, "utf8"));
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      return { version: 1, cases: evaluationLabCases(), runs: [] };
+      return { version: 1, cases: referenceCases(), runs: [] };
     }
   }
   async function mutate(work) {
@@ -96,15 +99,15 @@ export function createEvaluationLab(root, options = {}) {
   const initialized = (async () => {
     const documentHash=faqDocumentHash();
     const current=await load();
-    if(current.faqImportVersion===faqImportVersion&&current.faqDocumentHash===documentHash)return;
+    if(current.faqImportVersion===referenceVersion&&current.faqDocumentHash===documentHash)return;
     return mutate(async state=>{
-      if(state.faqImportVersion===faqImportVersion&&state.faqDocumentHash===documentHash)return;
+      if(state.faqImportVersion===referenceVersion&&state.faqDocumentHash===documentHash)return;
       if(!options.storage){
         await mkdir(directory,{recursive:true,mode:0o700});
         const backup='before-reference-sync-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
         await writeFile(join(directory,backup),JSON.stringify(state,null,2)+'\n',{mode:0o600,flag:'wx'});
       }
-      syncReferenceCases(state,evaluationLabCases(),{version:faqImportVersion,documentHash});
+      syncReferenceCases(state,referenceCases(),{version:referenceVersion,documentHash});
     });
   })();
   // Preserve rejection for the request error response without an unhandled promise.
@@ -116,6 +119,10 @@ export function createEvaluationLab(root, options = {}) {
   function safeResponse(body) {
     const copy = structuredClone(body || {});
     delete copy.feedback;
+    if(Array.isArray(copy.sequence))copy.sequence=copy.sequence.slice(0,12).map(turn=>{
+      const reply={...turn.reply};delete reply.sequence;delete reply.feedback;delete reply.proposedAction;
+      return {question:String(turn.question).slice(0,2000),reply};
+    });
     if (copy.proposedAction)
       copy.proposedAction = {
         kind: copy.proposedAction.kind,

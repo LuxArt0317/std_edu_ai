@@ -40,3 +40,5 @@ An activity with a captured outline link has an exact local activity route even 
 Production reads owner snapshots from the private Supabase Storage bucket `private-moodle-captures` using the server-only service credential. The account ID comes from the verified School Affairs session. The runtime downloads a bounded snapshot into a request-specific temporary directory, opens it read-only, and removes it after the query. No local disk is needed to retain production data.
 
 Operators can publish an authorized, single-owner SQLite capture with `scripts/publish-moodle-capture.mjs`. Set `MOODLE_CAPTURE_PROJECT_REF` and provide the matching project URL and server credential through a protected environment. The script verifies the owner against the target project, uses SQLite backup, confirms private storage and byte-for-byte readback, and refuses to overwrite a different existing snapshot.
+
+Use `view=assignments&period=earlier` to read owned earlier terms, sorted newest earlier term first. The newest recognized imported academic term is excluded. Uncaptured submissions remain unknown.

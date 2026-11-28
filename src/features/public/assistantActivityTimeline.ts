@@ -6,7 +6,8 @@ const duplicateFinalLabels=new Set(['Answer could not be verified','Verification
 /** Presentation only. Persisted and streamed operation records stay intact. */
 export function assistantActivityTimeline(steps:readonly AssistantProgress[]){
   const hasStop=steps.some(step=>step.kind==='verification-stop'&&step.status==='unavailable');
-  return steps.filter(step=>!(hasStop&&step.kind==='answer'&&step.status==='unavailable'&&duplicateFinalLabels.has(step.label)))
+  const unique = [...new Map(steps.map(step=>[JSON.stringify([step.kind,step.label,step.detail,step.status]),step])).values()];
+  return unique.filter(step=>!(hasStop&&step.kind==='answer'&&step.status==='unavailable'&&duplicateFinalLabels.has(step.label)))
     .map(step=>{
       if(step.status!=='unavailable'||!verificationCheck.test(step.kind)||step.label!=='Answer could not be verified')return step;
       return {...step,label:'Draft did not pass verification',

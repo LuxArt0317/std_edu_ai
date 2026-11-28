@@ -1,3 +1,7 @@
+import {dispatchCampusReads} from './campusRequestDispatcher.js';
+import {answerWeeklyChecklist,isWeeklyChecklist} from './assistantWeeklyChecklist.js';
+import {rememberTurnEvidence,reuseTurnEvidence,turnEvidenceKey} from './assistantTurnEvidence.js';
+import {answerLatestSchoolNews} from './schoolNews.js';
 import {answerSocialConversation} from './socialConversation.js';
 import {answerWithApplicationApis} from './applicationApiAgent.js';
 import {guestAssistantAccess,guestSignInAnswer} from './guestAssistantAccess.js';
@@ -422,11 +426,30 @@ export function createResearchAssistantHandler(dependencies = {}) {
         }
         response.setHeader('X-Assistant-Request-Id', randomUUID());
         const stream = createAssistantStream(input.stream, response);
+        const cacheKey = turnEvidenceKey(value(request.headers["x-stu-conversation-id"]),input.sessionToken&&"guest:"+input.sessionToken);
+        const reused = !input.images.length && reuseTurnEvidence(cacheKey,input.question);
+        if(reused){stream.send(200,reused);return;}
+        const send = stream.send.bind(stream);
+        stream.send=(status,payload)=>{if(status===200)rememberTurnEvidence(cacheKey,payload);send(status,payload);};
+
         if(input.images.length&&isImageDescriptionQuestion(input.question)){
             const imageReply=await answerAttachedImage({question:input.question,images:input.images,history:input.history,
                 deadline:Date.now()+50000,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
             stream.send(200,imageReply);return;
         }
+
+        if(!input.images.length && isWeeklyChecklist(input.question)){
+            stream.send(200,await answerWeeklyChecklist(null,input.question));
+            return;
+        }
+        const routed = !input.images.length && await dispatchCampusReads({
+            question:input.question,history:input.history,deadline:assistantRequestDeadline(Date.now()),
+            onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status),
+        });
+        if(routed){stream.send(200,routed);return;}
+
+        const news = !input.images.length && await answerLatestSchoolNews(input.question);
+        if(news){stream.send(200,news);return;}
 
         // This handler is anonymous even when a client supplies identity claims.
         // Resolve privacy before any keyword shortcut, source lookup or progress.

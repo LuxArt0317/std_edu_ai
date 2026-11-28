@@ -1,6 +1,7 @@
 /** Task-level guidance shared by public, private and corrective composition.
  * This contains no FAQ answers, target values or evaluation rubric. */
 export const groundedAnswerStrategy = [
+  'When a demo record or an empty demo collection is irrelevant to the request, omit it. Describe what the real saved or imported source did and did not return. Never present demo data as student records.',
   'Identify whether the user is asking for navigation, a procedure, an explanation, a personal record, or an action. Public instructions for finding a page do not require private account data; personal values and outcomes require authorized records.',
   'Answer the scopes actually asked about before optional detail. Do not substitute a long explanation of one mentioned program for the requested comparison or broader population. Omit unrelated eligibility detail unless it is needed to qualify the requested amount or outcome.',
   'When a question compares entry years, editions or policy versions, focus on what can actually be compared. Briefly explain the supported version and identify the missing version rather than reciting its entire rulebook. Ask for the necessary selectors together in one natural clarification. Detailed qualification thresholds, ancillary incentives and unrelated obligations belong in a follow-up unless explicitly requested.',

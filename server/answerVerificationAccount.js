@@ -1,3 +1,4 @@
+import {academicSourceRecords} from './academicSourcePolicy.js';
 import {internshipAssistantPlan,internshipSelectedTools} from './internshipAssistantPlan.js';
 import {scholarshipPageGuide} from './scholarshipRecords.js';
 import {graduationPageGuide} from './graduationPageGuide.js';
@@ -641,9 +642,9 @@ export function accountEvidence(snapshot,tools=toolNames,context={}) {
       records:selection.records.map(row=>pick(row,['id','label','amountDue','amountPaid','currency','sourceMode']))};
     if(key==='courses'&&selection&&requestedMeeting)selection={...selection,records:requestedMeeting.records,
       selection:{scope:requestedMeeting.nextOnly?'next_scheduled_class':'owned_timetable',availableRows:requestedMeeting.availableRows,matchingRows:requestedMeeting.records.length}};
-    let value=query?query.collection:selection?selection.records:accountCollection(snapshot,key);
+    let value=academicSourceRecords(query?query.collection:selection?selection.records:accountCollection(snapshot,key),key);
     if(key==='profile'){
-      const student=ownEvidenceRows([value.student],snapshot.profile?.userId)[0]??null;
+      const student=academicSourceRecords(ownEvidenceRows([value.student],snapshot.profile?.userId),'records')[0]??null;
       value=intent.recognized&&(intent.overview||intent.year)
         ?{profile:pick(value.profile,intent.overview?['displayName']:[]),student:student?pick(student,intent.overview?['program','yearLevel','sourceMode']:['yearLevel','sourceMode']):null}
         :{...value,student};

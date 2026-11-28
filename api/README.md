@@ -174,3 +174,11 @@ Issue109 adds GET affairs-data?scope=released-assessments with no extra filters.
 Issue #119: contextual Moodle course/term/grade/activity API reads, exact record-link evidence admission, evidence-preserving final composition and clarification review. See `server/local-dtm/README.md` for API parameters and local-only capture limits. Focused regression coverage includes owner isolation, page context, pagination and safe destination links.
 
 Issue #121: semantic social-conversation routing acknowledges user self-reports and recalls recent user-shared context without school tools or verification badges. Current records, account authorization and actions still require their existing lookup paths. No cross-chat memory promise or personal-fact write is made. Completed social replies omit the temporary lookup acknowledgment.
+
+`GET /api/research-assistant?resource=school-news` returns the public Shu-Te announcement listing as dated items with direct article URLs. The response includes `mode` (`live` or `snapshot`), `checkedAt`, and the fallback `capturedOn` date. General campus news requests use this feed in guest and signed-in chat. Department-specific or private course announcements retain their existing lookup paths.
+
+## Local Swagger
+
+The loopback development server serves [Application APIs](http://127.0.0.1:5173/api-docs/) and [Chatbot tools](http://127.0.0.1:5173/api-docs/tools) as separate Swagger views. The specs are downloadable from `/api-docs/openapi.json` and `/api-docs/tools.json`. Assets are served locally.
+
+The application view documents direct HTTP endpoints and allows trying GET requests with the appropriate existing bearer token. Swagger does not persist the token. The chatbot view describes the authenticated tool gateway, its review and confirmation envelope, and operation schemas from the generated tool catalog. Its request buttons are disabled. In-process assistant capabilities such as indexed website search and evidence verification do not have separate public endpoints.

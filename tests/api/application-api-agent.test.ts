@@ -73,3 +73,23 @@ test('unnecessary clarification uses prior referent and fresh evidence instead o
 test('record evidence admits exact returned local links without trusting external or credential URLs',()=>{
  assert.deepEqual(applicationRecordLinks({courses:[{courseUrl:'/dtm/course/import-12',url:'/dtm/course/import-12/grades'}],pages:[{localUrl:'/dtm/course/import-12?source=%2Fmod%2Fpage%2Fview.php%3Fid%3D2'}],bad:[{url:'https://evil.test/dtm/grades'},{url:'//evil.test/dtm'},{url:'/dtm?access_token=secret'},{url:'javascript:alert(1)'},{url:'/app/admin'}]}),['/dtm/course/import-12','/dtm/course/import-12/grades','/dtm/course/import-12?source=%2Fmod%2Fpage%2Fview.php%3Fid%3D2']);
 });
+
+test('named Moodle material survives a records follow-up and searches other owned courses',async()=>{
+ const url='/dtm/course/import-81789?source=%2Fmod%2Fassign%2Fview.php%3Fid%3D657860';
+ const queries:Record<string,string>[]=[];
+ const reply=await answerWithApplicationApis({...base,question:'in my records',route:'/dtm/course/import-81787',
+  history:[{role:'user',content:'can youcheck about this material Bouncing Ball'}]},{
+  ...deps,unified:true,operations:()=>[{id:'records.get',method:'GET',path:'/api/affairs-data',readOnly:true,callable:true}],
+  describe:()=>({id:'records.get',path:'/api/affairs-data'}),
+  decide:async()=>assert.fail('an exact owned match should not need the planner'),
+  invoke:async(_account:any,call:any)=>{
+   queries.push(call.query);
+   return {...result,path:'/api/affairs-data',data:call.query.course_id?{activityPage:{total:0},activities:[]}:
+    {activityPage:{total:1},activities:[{id:'module-657860',title:'Bouncing Ball',courseId:'81789',url,detailAvailable:false}],
+     courses:[{id:'81789',title:'Mobile App Design'}]}};
+  }
+ });
+ assert.deepEqual(queries,[{scope:'dtm-library',view:'activities',q:'Bouncing Ball',course_id:'81787'},{scope:'dtm-library',view:'activities',q:'Bouncing Ball'}]);
+ assert.equal(reply?.citations[0].url,url);
+ assert.match(reply?.answer??'',/Bouncing Ball.*Mobile App Design/);
+});

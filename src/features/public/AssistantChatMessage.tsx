@@ -1,3 +1,4 @@
+import {hasDemoWording,studentAnswerText,studentAssistantReply} from '../../../server/assistantStudentPresentation.js';
 import {AssistantCourseResults} from "./AssistantCourseResults";
 import {academicSourceViews} from "../../../server/academicSourcePolicy.js";
 import "./AssistantChatMessage.css";
@@ -22,18 +23,26 @@ function StudentLeaveDraftReview({payload}:{payload:StudentLeaveDraft}) {
 }
 
 /** One renderer for the live assistant and saved evaluation responses. */
-export function AssistantChatMessage({message, embedded=false, english=false, busy=false, actionBusy=null, canApply=false, readOnly=false, onApplyAction, onSuggestion}: {
- message: Message; embedded?: boolean; english?: boolean; busy?: boolean; actionBusy?: string|null; canApply?: boolean; readOnly?: boolean;
- onApplyAction?: (message: Message)=>void; onSuggestion?: (question:string)=>void;
+export function AssistantChatMessage({message, embedded=false, english=false, actionBusy=null, canApply=false, readOnly=false, onApplyAction}: {
+ message: Message; embedded?: boolean; english?: boolean; actionBusy?: string|null; canApply?: boolean; readOnly?: boolean;
+ onApplyAction?: (message: Message)=>void;
 }) {
- const sources = message.result?.citations ?? [];
+ if(!readOnly&&message.role==='assistant'){
+  const withheld=hasDemoWording(message.content);
+  message={...message,content:studentAnswerText(message.content),
+    acknowledgment:hasDemoWording(message.acknowledgment)?undefined:message.acknowledgment,
+    updates:message.updates?.filter(note=>!hasDemoWording(note.text)),
+    activity:message.activity?.filter(step=>!hasDemoWording(step.label)&&!hasDemoWording(step.detail)),
+    result:message.result?studentAssistantReply({...message.result,...(withheld?{answer:message.content}:{})}):undefined};
+ }
+ const sources = readOnly ? message.result?.citations ?? [] : [];
  const sourcesByUrl = new Map<string, typeof sources>();
  for (const citation of sources) {
    const excerpts = sourcesByUrl.get(citation.url);
    if (excerpts) excerpts.push(citation);
    else sourcesByUrl.set(citation.url, [citation]);
  }
- const courseView=message.result?.views?.find(view=>view.id==='moodle-courses');const firstParagraph=message.content.split(/\n\s*\n/)[0];const intro=firstParagraph.length<=400&&!firstParagraph.includes('|')?firstParagraph:'Here are the subjects returned for this request.';return (
+ const courseView=message.result?.views?.find(view=>view.id==='moodle-courses'&&view.rows.length>0);const firstParagraph=message.content.split(/\n\s*\n/)[0];const intro=firstParagraph.length<=400&&!firstParagraph.includes('|')?firstParagraph:'Here are the subjects returned for this request.';return (
             <article
               className={
                 message.role === "user"
@@ -64,7 +73,7 @@ export function AssistantChatMessage({message, embedded=false, english=false, bu
                   : 'Not confirmed yet'}
                 {message.result.verification.status === 'verified' && message.result.grounding?.source !== 'general-guidance' && message.result.verification.attempts > 0 && ` · ${message.result.verification.attempts} ${message.result.verification.attempts === 1 ? 'check' : 'checks'}`}
               </p>}
-              {academicSourceViews(message.result?.views).filter(view=>view.id!=='moodle-courses').map(view=><details key={view.id} className="min-w-0 rounded-md border bg-muted/20 p-2 text-xs"><summary className="cursor-pointer font-semibold">{view.title} · {view.total} retrieved</summary><div className="mt-2 max-w-full overflow-x-auto" role="region" aria-label={view.title} tabIndex={0}><table className="w-full border-collapse text-left"><thead><tr>{view.columns.map(column=><th key={column} className="border-b p-2 whitespace-nowrap">{column}</th>)}</tr></thead><tbody>{view.rows.map((row,index)=><tr key={index}>{row.map((cell,column)=><td key={column} className="border-b p-2 align-top">{cell}</td>)}</tr>)}</tbody></table></div><p className="mt-2 text-muted-foreground">{view.rows.length<view.total?`Showing ${view.rows.length} of ${view.total} retrieved records. `:''}{view.note}</p><a className="mt-2 inline-block underline" href={view.url} target={embedded?'_top':undefined}>Open records</a></details>)}
+              {academicSourceViews(message.result?.views).filter(view=>view.id!=='moodle-courses'&&view.rows.length>0).map(view=><details key={view.id} className="min-w-0 rounded-md border bg-muted/20 p-2 text-xs"><summary className="cursor-pointer font-semibold">{view.title} · {view.total} retrieved</summary><div className="mt-2 max-w-full overflow-x-auto" role="region" aria-label={view.title} tabIndex={0}><table className="w-full border-collapse text-left"><thead><tr>{view.columns.map(column=><th key={column} className="border-b p-2 whitespace-nowrap">{column}</th>)}</tr></thead><tbody>{view.rows.map((row,index)=><tr key={index}>{row.map((cell,column)=><td key={column} className="border-b p-2 align-top">{cell}</td>)}</tr>)}</tbody></table></div><p className="mt-2 text-muted-foreground">{view.rows.length<view.total?`Showing ${view.rows.length} of ${view.total} retrieved records. `:''}{view.note}</p><a className="mt-2 inline-block underline" href={view.url} target={embedded?'_top':undefined}>Open records</a></details>)}
               {message.result?.proposedAction && (canApply || readOnly) ? <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
                 <p className="font-semibold">Review action</p>
                 <p className="my-2 break-words">{message.result.proposedAction.label}</p>
@@ -112,7 +121,6 @@ export function AssistantChatMessage({message, embedded=false, english=false, bu
                   ))}
                 </ul>
               ) : null}
-              {message.role === "assistant" && message.result?.suggestedQuestions?.length ? <div className="flex flex-wrap gap-2">{message.result.suggestedQuestions.filter(question=>!english||!/\p{Script=Han}/u.test(question)).slice(0,3).map(question=><Button key={question} variant="outline" size="sm" disabled={busy || !onSuggestion} className="h-auto whitespace-normal text-left" onClick={()=>onSuggestion?.(question)}>{question}</Button>)}</div> : null}
               {message.result?.feedback ? (
                 <PublicAssistantFeedback
                   language={english?"en":"zh-Hant"}

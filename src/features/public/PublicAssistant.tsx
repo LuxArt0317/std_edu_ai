@@ -5,7 +5,7 @@ import { AssistantChatMessage } from "./AssistantChatMessage";
 import {useAssistantCommands} from './AssistantCommands';
 import {assistantLanguage} from '../../services/assistantLanguage.js';
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Send, RotateCcw, Paperclip, X, Trash2, ChevronDown, Check } from "lucide-react";
+import { MessageCircle, Send, RotateCcw, Paperclip, X, Trash2, ChevronDown, Check, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -178,7 +178,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
         }
         setMessages(old=>old.map(item=>item.id===answerId?{...item,activity:mergeAssistantActivity(item.activity,[step])}:item));
       };
-      const result = await askWebsiteAssistant({userId:user?.id,question,history:messages.filter(m=>m.phase!=='working'),signal:controller.signal,images:attached,route,onProgress,preferences:commands.preferences});
+      const result = await askWebsiteAssistant({userId:user?.id,conversationId:sessions.active?.id,question,history:messages.filter(m=>m.phase!=='working'),signal:controller.signal,images:attached,route,onProgress,preferences:commands.preferences});
       if (request === sequence.current && !controller.signal.aborted){
         setAwaitingReply(result.status==='clarification');
         setMessages(old=>old.map(item=>item.id===answerId?{...item,phase:'complete',content:result.answer,result,activity:finishAssistantActivity(mergeFinalAssistantActivity(item.activity,result.activity))}:item));
@@ -315,39 +315,12 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
           trigger.focus();
         }}
       >
-        <header className="border-b px-5 py-5 pr-12">
+        <header className="border-b public-assistant-header">
           <SheetTitle>{english?"Campus assistant":"校園助理"}</SheetTitle>
-          <SheetDescription id="public-assistant-description" className="mt-2">
-            {user ? "Ask about your stu.best School Affairs records, or request an action. Actions need your review." : "Ask about School Affairs services and public school information. Sign in to ask about your stu.best records."}
+          <SheetDescription id="public-assistant-description" className="sr-only">
+            Ask about campus services and your School Affairs records. Actions need your review.
           </SheetDescription>
         </header>
-        <div className="flex items-center justify-between gap-3 border-b px-5 py-2 text-sm">
-          <a
-            className="underline underline-offset-4"
-            href="/school-affairs/login"
-            target={embedded ? "_top" : undefined}
-          >
-            {user ? `Signed in as ${user.email || "your School Affairs account"}` : loading ? "Checking sign-in…" : "Signed out · Sign in"}
-          </a>
-          {user?<Button size="sm" variant="outline" onClick={async()=>{
-            sequence.current++;pending.current?.abort();pendingAction.current?.abort();queueRef.current=[];setQueued([]);runningRef.current=false;setAwaitingReply(false);setBusy(false);setActionBusy(null);
-            try{await signOutAffairs();}catch(reason){setError(reason instanceof Error?reason.message:'Sign out failed.');}
-          }}>Sign out</Button>:null}
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || !!actionBusy || sessions.loadingChat || !scope || (!messages.length && !images.length)}
-            onClick={() => {
-              sequence.current++;
-              pending.current?.abort();
-              sessions.newChat();
-              setImages([]);
-              setError("");
-            }}
-          >
-            <RotateCcw size={14} /> New chat
-          </Button>
-        </div>
         <div className="space-y-1.5 border-b px-5 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <DropdownMenu>
@@ -358,7 +331,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] max-h-80">
+              <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)] max-h-80 max-w-[calc(100vw-1.5rem)]">
                 {sessions.conversations.map(chat=>{
                   const updated=new Date(chat.updatedAt);
                   const date=Number.isFinite(updated.getTime())?conversationDateFormatter.format(updated):null;
@@ -375,9 +348,46 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="ghost" size="icon" aria-label="Delete this conversation" disabled={busy||!!actionBusy||sessions.syncing||sessions.loadingChat||!messages.length} onClick={()=>void sessions.deleteChat()}><Trash2 className="size-4"/></Button>
+            <Button size="sm" variant="ghost"
+              className="shrink-0 gap-1.5 px-2"
+              aria-label="New chat"
+              disabled={busy || !!actionBusy || sessions.loadingChat || !scope || (!messages.length && !images.length)}
+              onClick={()=>{
+                sequence.current++;
+                pending.current?.abort();
+                sessions.newChat();
+                setImages([]);
+                setError("");
+              }}>
+              <RotateCcw size={14} aria-hidden="true" /><span className="hidden sm:inline">New chat</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Chat account and settings" className="shrink-0">
+                  <UserRound className="size-4" aria-hidden="true"/>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-w-[calc(100vw-1.5rem)]">
+                <div className="px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  {user ? `Signed in as ${user.email || "your School Affairs account"}` : loading ? "Checking sign-in…" : "Signed out"}
+                </div>
+                {user?<DropdownMenuItem onSelect={()=>void (async()=>{
+                  sequence.current++;pending.current?.abort();pendingAction.current?.abort();queueRef.current=[];setQueued([]);runningRef.current=false;setAwaitingReply(false);setBusy(false);setActionBusy(null);
+                  try{await signOutAffairs();}catch(reason){setError(reason instanceof Error?reason.message:'Sign out failed.');}
+                })()}>Sign out</DropdownMenuItem>:<DropdownMenuItem asChild>
+                  <a href="/school-affairs/login" target={embedded?"_top":undefined}>Sign in</a>
+                </DropdownMenuItem>}
+                <DropdownMenuItem variant="destructive"
+                  disabled={busy||!!actionBusy||sessions.syncing||sessions.loadingChat||!messages.length}
+                  onSelect={()=>void sessions.deleteChat()}>
+                  <Trash2 className="size-4" aria-hidden="true"/> Delete this conversation
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <p className="text-xs text-muted-foreground" role="status">{sessions.loadingChat?'Loading conversation…':sessions.persistenceStatus}</p>
+          <p className={sessions.loadingChat||(!sessions.syncError&&/pending|only in memory|not cached|earlier copy/.test(sessions.persistenceStatus))?'text-xs text-muted-foreground':'sr-only'} role="status">
+            {sessions.loadingChat?'Loading conversation…':sessions.persistenceStatus}
+          </p>
           {sessions.syncError?<div className="text-xs text-destructive" role="alert"><p>{sessions.syncError}</p><button className="mr-3 underline" onClick={sessions.retrySync}>Retry save</button>{sessions.active?.version?<button className="underline" disabled={busy||!!actionBusy} onClick={()=>void sessions.chooseChat(sessions.active!.id,true)}>Reload saved chat (discards unsaved edits)</button>:null}</div>:null}
         </div>
         <div
@@ -407,7 +417,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
             </div>
           ) : null}
           {messages.map((message) => (
-            <AssistantChatMessage key={message.id} message={message} embedded={embedded} english={english} busy={busy} actionBusy={actionBusy} canApply={!!user} onApplyAction={message=>void applyAction(message)} onSuggestion={question=>void send(question)} />
+            <AssistantChatMessage key={message.id} message={message} embedded={embedded} english={english} actionBusy={actionBusy} canApply={!!user} onApplyAction={message=>void applyAction(message)} />
           ))}
         </div>
         <form
@@ -436,7 +446,8 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
             aria-autocomplete="list"
             value={query}
             maxLength={2000}
-            rows={3}
+            className="min-w-0 text-base sm:text-sm"
+            rows={2}
             disabled={!sessions.active || sessions.loadingChat}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Ask a school question…"
@@ -454,7 +465,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
           />
           {commands.controls}
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2"><input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" aria-label="Attach images" onChange={event=>void addImages(event.target.files)}/><Button type="button" variant="outline" size="icon" aria-label="Attach images" onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></Button><span className="text-xs text-muted-foreground">{busy?'Enter to queue · Sent after this answer':'Enter to send · Shift+Enter for a new line'}</span></div>
+            <div className="flex items-center gap-2"><input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" aria-label="Attach images" onChange={event=>void addImages(event.target.files)}/><Button type="button" variant="outline" size="icon" aria-label="Attach images" onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></Button><span className="hidden text-xs text-muted-foreground sm:inline">{busy?'Enter to queue · Sent after this answer':'Enter to send · Shift+Enter for a new line'}</span></div>
             <Button type="submit" disabled={!scope || !sessions.active || sessions.loadingChat || (!query.trim() && !images.length)}>
               <Send size={16} /> {busy?'Queue message':awaitingReply?'Reply':'Send'}
             </Button>

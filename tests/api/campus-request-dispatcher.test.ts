@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {campusReadTasks,dispatchCampusReads} from '../../server/campusRequestDispatcher.js';
+
+const question='can you search abuot elon musk about his latest updates and then check my grades as well, and give me the school news and how to connect wifi using windows';
+const account={user:{id:'fixture'},url:'https://example.test',key:'fixture-key',token:'fixture-token'};
+const deadline=()=>Date.now()+5000;
+const news=async()=>({answer:'**2026-11-27** · [Campus announcement](https://www2.stu.edu.tw/latestnews_single.php?id=234773)',
+ citations:[{title:'Campus announcement',url:'https://www2.stu.edu.tw/latestnews_single.php?id=234773'}]});
+
+test('compound reply preserves order and isolates public search from account details',async()=>{
+ const calls:string[]=[];
+ const reply=await dispatchCampusReads({question,account,deadline:deadline(),history:[{role:'user',content:'My private record ID is 12345'}]},{
+  news,
+  web:async(q:string,opts:unknown)=>{
+   assert.equal(q,'What are the latest public updates about elon musk?');
+   assert.doesNotMatch(JSON.stringify(opts),/fixture|12345|grades/);
+   calls.push('web');
+   return {result:{answer:'Public updates with sources.',citations:[{title:'Public update',url:'https://example.test/news'}]}};
+  },
+  readGrades:async(owner:unknown,view:string)=>{
+   assert.equal(owner,account);
+   assert.equal(view,'transcript');
+   calls.push('grades');
+   return {academicGrades:{records:[{recordKind:'transcript',courseTitle:'Statistics II',gradeText:'A',sourceMode:'verified'},
+    {recordKind:'transcript',courseTitle:'Sample course',gradeText:'F',sourceMode:'sample'}]}};
+  },
+ });
+ assert.deepEqual(calls.sort(),['grades','web']);
+ assert.deepEqual(reply.answer.match(/^### .+$/gm),['### Public web updates','### Your grades','### School news','### Wi-Fi setup']);
+ assert.match(reply.answer,/Statistics II · A/);
+ assert.match(reply.answer,/2026-11-27.*latestnews_single/);
+ assert.match(reply.answer,/computer-net-windows/);
+ assert.doesNotMatch(reply.answer,/Sample course/);
+ assert.equal(reply.activity.length,4);
+});
+
+test('guest grade scope stays untouched and a timed-out source leaves other sections intact',async()=>{
+ const reply=await dispatchCampusReads({question,deadline:Date.now()+80},{
+  news,web:()=>new Promise(()=>{}),
+  readGrades:async()=>assert.fail('No guest record read'),
+ });
+ assert.match(reply.answer,/Sign in to School Affairs/);
+ assert.match(reply.answer,/2026-11-27/);
+ assert.match(reply.answer,/STU-Dot1x/);
+ assert.equal(reply.activity.find((step:{kind:string})=>step.kind==='campus-web').status,'unavailable');
+ assert.equal(reply.verification,undefined);
+});
+
+test('public Wi-Fi uses no private records, and an unavailable tracker falls back to owned Moodle',async()=>{
+ const direct=await dispatchCampusReads({question:'how to connect to school wifi',account,deadline:deadline()},
+  {readGrades:async()=>assert.fail(),readMoodle:async()=>assert.fail(),readTracker:async()=>assert.fail()});
+ assert.match(direct.answer,/STU-Dot1x/);
+ let imports=0;
+ for(const readTracker of [async()=>({rows:[]}),async()=>{throw Error('offline');}]){
+  const reply=await dispatchCampusReads({question:'can you check for my latest assignments',account,deadline:deadline()},{
+   readTracker,
+   readMoodle:async(owner:unknown,query:unknown)=>{
+    assert.equal(owner,account);assert.deepEqual(query,{view:'assignments'});imports++;
+    return {enabled:true,assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}},assignments:[
+     {title:'Known lab',status:'not_submitted'},{title:'Uncaptured lab',status:'unknown'},
+    ]};
+   },
+  });
+  assert.match(reply.answer,/Known lab · Not submitted at capture/);
+  assert.match(reply.answer,/Uncaptured lab · Submission status unknown/);
+ }
+ assert.equal(imports,2);
+ assert.equal(campusReadTasks('check my grades and submit a leave request'),null);
+ assert.equal(campusReadTasks('search about my private records latest updates and check my grades'),null);
+});
+
+test('grades and priorities are separate reads and an empty transcript keeps the checklist',async()=>{
+ const q='can you check my grades and check if there are anything i need to prioritize';
+ assert.deepEqual(campusReadTasks(q)?.map(task=>task.kind),['grades','priorities']);
+ const reply=await dispatchCampusReads({question:q,account,deadline:deadline()},{
+  readGrades:async()=>({academicGrades:{records:[]}}),
+  checklist:async(owner:unknown)=>{assert.equal(owner,account);return {status:'answered',answer:'Priority checklist fixture.',citations:[]};},
+ });
+ assert.match(reply.answer,/no grade rows/);
+ assert.match(reply.answer,/Priority checklist fixture/);
+ assert.equal(reply.activity.length,2);
+});
+
+test('unseen tasks start together, and a follow-up waits on its declared inputs',async()=>{
+ const calls:string[]=[];
+ let release!:()=>void;
+ const wait=new Promise<void>(resolve=>{release=resolve;});
+ const q='Find my payment deadline and explain the library hours, then help me decide what to do first';
+ const run=dispatchCampusReads({question:q,account,deadline:deadline()},{
+  plan:async()=>[
+   {kind:'account',question:'Find my payment deadline',dependsOn:[]},
+   {kind:'public',question:'explain the library hours',dependsOn:[]},
+   {kind:'synthesize',question:'help me decide what to do first',dependsOn:[0,1]},
+  ],
+  readWithAgent:async(input:any,options:any)=>{
+   assert.equal(options.readOnly,true);
+   calls.push(input.account?'private':'public');
+   if(input.account)await wait;else assert.deepEqual(input.history,[]);
+   return {status:'answered',answer:input.account?'Your recorded deadline is Friday.':'Public hours are listed.'};
+  },
+  compose:async(_name:string,_schema:unknown,_prompt:string,input:any)=>{
+   calls.push('synthesis');
+   assert.equal(input.results.length,2);
+   return {answer:'Check the Friday deadline first.'};
+  },
+ });
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,['private','public']);
+ release();
+ const reply=await run;
+ assert.deepEqual(calls,['private','public','synthesis']);
+ assert.match(reply.answer,/Check the Friday deadline first/);
+});
+
+test('dependent task is skipped when its input is unavailable',async()=>{
+ const reply=await dispatchCampusReads({question:'Find my exam, then make a plan',account,deadline:deadline()},{
+  plan:async()=>[{kind:'account',question:'Find my exam',dependsOn:[]},{kind:'synthesize',question:'make a plan',dependsOn:[0]}],
+  readWithAgent:async()=>null,compose:async()=>assert.fail('No verified exam evidence'),
+ });
+ assert.match(reply.answer,/depends on an earlier result/);
+});
+
+test('semantic planner rejects invented spans and dependencies into public web',async()=>{
+ const {planCampusSequence}=await import('../../server/campusSequencePlan.js');
+ const q='Read my transcript and search for campus news';
+ const first={kind:'account',question:'Read my transcript',dependsOn:[]};
+ const web={kind:'web',question:'search for campus news',dependsOn:[]};
+ assert.ok(await planCampusSequence(q,deadline(),async()=>({tasks:[first,web]})));
+ assert.equal(await planCampusSequence(q,deadline(),async()=>({tasks:[first,{...web,dependsOn:[0]}]})),null);
+ assert.equal(await planCampusSequence(q,deadline(),async()=>({tasks:[first,{...web,question:'search my student ID'}]})),null);
+ assert.equal(await planCampusSequence('Read my grades and submit my application',deadline(),async()=>assert.fail()),null);
+});
+
+test('the sequence record agent cannot prepare a write proposal',async()=>{
+ const {answerWithApplicationApis}=await import('../../server/applicationApiAgent.js');
+ const operations=()=>[{id:'write.post',method:'POST',path:'/api/affairs-action',readOnly:false,callable:true}];
+ const plans=[{kind:'describe',operationId:'write.post'},{kind:'propose',operationId:'write.post',queryJson:'{}',bodyJson:'{}'},{kind:'delegate'}];
+ const answer=await answerWithApplicationApis({account,question:'Read my records',deadline:Date.now()+60000},{
+  operations,describe:()=>operations()[0],readOnly:true,decide:async()=>plans.shift(),
+  propose:async()=>assert.fail('A read-only task must not prepare an action'),
+ });
+ assert.equal(answer,null);
+});
+
+test('misspelled ordinary assignment request checks imported Moodle when tracker is empty',async()=>{
+ const q='can you check my assignmetns';
+ assert.equal(campusReadTasks(q)?.[0]?.kind,'assignments');
+ const reply=await dispatchCampusReads({question:q,account,deadline:deadline()},{
+  readTracker:async()=>({rows:[]}),
+  readMoodle:async()=>({enabled:true,assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}},assignments:[{title:'Imported assignment',status:'unknown'}]}),
+ });
+ assert.match(reply.answer,/Imported assignment · Submission status unknown/);
+ assert.doesNotMatch(reply.answer,/sample DTM/);
+ assert.equal(campusReadTasks('can you check my account'),null);
+});
+
+test('older assignment follow-up reads earlier imported terms and skips the current tracker',async()=>{
+ const reply=await dispatchCampusReads({question:'hwo about older assignments',history:[
+  {role:'user',content:'check my assignmetns'},
+  {role:'assistant',content:'Here are assignments from imported Moodle.'},
+ ],account,deadline:deadline()},{
+  readTracker:async()=>assert.fail('Current tracker cannot answer earlier imported terms'),
+  readMoodle:async(_owner:unknown,query:unknown)=>{
+   assert.deepEqual(query,{view:'assignments',period:'earlier'});
+   return {enabled:true,assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}},
+    assignments:[{title:'Older lab',term:'114學年度第2學期',status:'unknown'}]};
+  },
+ });
+ assert.match(reply.answer,/Older lab · 114學年度第2學期 · Submission status unknown/);
+ assert.doesNotMatch(reply.answer,/sample/i);
+});

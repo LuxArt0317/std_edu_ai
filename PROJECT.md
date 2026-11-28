@@ -109,3 +109,5 @@ Contextual interim commentary and identity follow-up handling reuse the existing
 Durable chatbot memory uses the existing account API and Supabase RLS, without new runtime dependencies. Configuration, privacy limits, retention and release gates: [server/README.md](server/README.md#durable-assistant-memory-115).
 
 Chat answers use `remark-gfm` for safe Markdown tables and server-derived semester/course result views. See `src/features/public/README.md` for presentation and persistence.
+
+The local API explorer uses the pinned `swagger-ui-dist` development dependency. It serves separate OpenAPI views for application HTTP routes and the chatbot tool gateway. See the [API documentation](api/README.md#local-swagger).

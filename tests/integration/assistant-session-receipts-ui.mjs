@@ -56,7 +56,8 @@ async function check(failure) {
     await page.getByText(questionAnswer,{exact:true}).waitFor();
     if(failure==='ambiguous-delete'){
       await page.getByText('Save response unavailable.',{exact:true}).waitFor();
-      await page.getByRole('button',{name:'Delete this conversation'}).click();
+      await page.getByRole('button',{name:'Chat account and settings'}).click();
+      await page.getByRole('menuitem',{name:'Delete this conversation'}).click();
       await page.getByText(questionAnswer,{exact:true}).waitFor({state:'hidden'});
       assert.deepEqual(deletes,[writes[0].id],'a timed-out save can already exist on the account');
       assert.equal(saved.size,0);

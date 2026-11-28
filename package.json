@@ -144,6 +144,7 @@
     "oxlint": "^1.71.0",
     "playwright-core": "^1.64.1",
     "postgres": "^4.0.0",
+    "swagger-ui-dist": "5.36.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "vite": "^8.1.1"

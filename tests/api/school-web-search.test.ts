@@ -144,3 +144,31 @@ test('follow-ups cap their safe public location hints without including arbitrar
  assert.equal(result.attempted,true);
  assert.deepEqual(result.discoveredSources?.map(source=>source.url),[newNotice]);
 });
+
+test('general search returns native annotations without hand-written source URLs',async()=>{
+ process.env.OPENAI_API_KEY='test-openai';
+ const link='https://example.com/published-update';
+ globalThis.fetch=async(_input,init)=>{
+  const body=JSON.parse(String(init?.body));
+  assert.equal(body.text,undefined);
+  assert.equal(body.tools[0].filters,undefined);
+  assert.equal(JSON.parse(body.input).school,undefined);
+  return Response.json({status:'completed',output:[
+   {type:'web_search_call',status:'completed',action:{sources:[{url:'https://example.com/unused'}]}},
+   {type:'message',content:[{type:'output_text',text:'A dated public update.',annotations:[{type:'url_citation',url:link,title:'Published update'}]}]},
+  ]});
+ };
+ const result=await searchSchoolWeb('Latest public updates about Elon Musk',{general:true});
+ assert.deepEqual(result.result?.citations.map(item=>item.url),[link]);
+ assert.match(result.result?.answer??'',/Published|Web sources/);
+});
+
+test('general search does not treat an uncited tool result as a sourced answer',async()=>{
+ process.env.OPENAI_API_KEY='test-openai';
+ globalThis.fetch=async()=>Response.json({status:'completed',output:[
+  {type:'web_search_call',status:'completed',action:{sources:[{url:'https://example.com/story'}]}},
+  {type:'message',content:[{type:'output_text',text:'Unsupported draft.',annotations:[]}]},
+ ]});
+ const result=await searchSchoolWeb('Latest public updates about Elon Musk',{general:true});
+ assert.equal(result.result,null);
+});
