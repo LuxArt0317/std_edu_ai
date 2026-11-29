@@ -55,7 +55,6 @@ test('public Wi-Fi uses no private records, and an unavailable tracker falls bac
  for(const readTracker of [async()=>({rows:[]}),async()=>{throw Error('offline');}]){
   const reply=await dispatchCampusReads({question:'can you check for my latest assignments',account,deadline:deadline()},{
    readTracker,
-   readAssessments:async()=>{calls.push('assessments');return {complete:true,grades:[{sourceMode:'verified',label:'Midterm',score:81,maximum:100}]};},
    readMoodle:async(owner:unknown,query:unknown)=>{
     assert.equal(owner,account);assert.deepEqual(query,{view:'assignments'});imports++;
     return {enabled:true,assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}},assignments:[

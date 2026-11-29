@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Show a circular conversation context meter in the Campus Assistant composer (#162).
+
 - Resolve repeated retry wording against the original chat request, including “you know what I mean” (#161).
 
 - Resume mixed chatbot lookups on retry and reuse completed branches within the same conversation (#161).

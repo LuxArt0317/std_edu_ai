@@ -1646,3 +1646,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #161: Retry follow-ups now resume the preceding mixed request and reuse completed branches within the same account and chat. 35 focused checks passed.
 
 - #161 follow-up: Replayed the longer retry wording and a prior failed retry. Broad grade-history clauses use the fallback graph even if planned as generic account reads.
+
+- #162: Added circular chat-history usage indicator with exact message and UTF-8 byte limits.

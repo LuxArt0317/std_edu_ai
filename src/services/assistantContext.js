@@ -17,3 +17,10 @@ export function assistantContext(history){
   return selected;
 }
 const BufferlessBytes=value=>new TextEncoder().encode(value).byteLength;
+
+export function assistantContextUsage(history){
+  const selected=assistantContext(history);
+  const bytes=selected.reduce((sum,item)=>sum+BufferlessBytes(item.content),0);
+  const messages=selected.length;
+  return {messages,bytes,percent:Math.round(100*Math.max(messages/ASSISTANT_CONTEXT_MESSAGES,bytes/ASSISTANT_CONTEXT_BYTES))};
+}

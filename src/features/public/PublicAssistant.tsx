@@ -1,3 +1,5 @@
+import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover';
+import {assistantContextUsage,ASSISTANT_CONTEXT_MESSAGES,ASSISTANT_CONTEXT_BYTES} from '../../services/assistantContext.js';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from "@/components/ui/dropdown-menu";
 import {enqueueAssistantTurn,meaningfulAssistantUpdate,type QueuedAssistantTurn} from '../../services/assistantTurnControl';
 import {signOutAffairs} from './affairs/authClient';
@@ -279,6 +281,8 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
       if(pendingAction.current===controller){pendingAction.current=null;setActionBusy(null);}
     }
   }
+  const contextUsage=assistantContextUsage(messages.filter(message=>message.phase!=='working'));
+  const contextLabel=english?'Conversation context':'對話上下文';
   return (
     <Sheet open={open} onOpenChange={(next) => {
       if (embedded && !next) window.parent.postMessage({ type: "stu-campus-assistant:close" }, window.location.origin);
@@ -463,7 +467,31 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
               }
             }}
           />
-          {commands.controls}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">{commands.controls}</div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+                  aria-label={`${contextLabel} · ${contextUsage.percent}%`}>
+                  <span aria-hidden="true" className="grid size-5 place-items-center rounded-full"
+                    style={{background:`conic-gradient(var(--primary) ${contextUsage.percent}%, var(--border) 0)`}}>
+                    <span className="size-3.5 rounded-full bg-background" />
+                  </span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent aria-label={contextLabel} align="end" side="top" className="w-64 space-y-2 text-sm">
+                <p className="font-medium">{contextLabel} · {contextUsage.percent}%</p>
+                <p className="text-muted-foreground">
+                  {english
+                    ? `${contextUsage.messages} of ${ASSISTANT_CONTEXT_MESSAGES} messages · ${(contextUsage.bytes/1000).toFixed(1)} of ${ASSISTANT_CONTEXT_BYTES/1000} kB`
+                    : `${contextUsage.messages} / ${ASSISTANT_CONTEXT_MESSAGES} 則訊息 · ${(contextUsage.bytes/1000).toFixed(1)} / ${ASSISTANT_CONTEXT_BYTES/1000} kB`}
+                </p>
+                <p className="text-xs text-muted-foreground">{english
+                  ? 'Shows the fuller of the two chat-history limits. Model instructions, attachments, and tool results are outside this meter.'
+                  : '顯示較接近上限的對話紀錄用量。模型指令、附件和工具結果不計入。'}</p>
+              </PopoverContent>
+            </Popover>
+          </div>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2"><input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" aria-label="Attach images" onChange={event=>void addImages(event.target.files)}/><Button type="button" variant="outline" size="icon" aria-label="Attach images" onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></Button><span className="hidden text-xs text-muted-foreground sm:inline">{busy?'Enter to queue · Sent after this answer':'Enter to send · Shift+Enter for a new line'}</span></div>
             <Button type="submit" disabled={!scope || !sessions.active || sessions.loadingChat || (!query.trim() && !images.length)}>
