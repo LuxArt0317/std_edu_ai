@@ -114,3 +114,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #159: Grade-history fallback now branches to Moodle and released assessments in parallel. 33 local checks passed.
 
 - #160: Added alternate discovery branches and preserved partial evidence across general, assignment, and public lookups. 50 focused local checks passed.
+
+- #161: Retry follow-ups now resume the preceding mixed request and reuse completed branches within the same account and chat. 35 focused checks passed.

@@ -373,7 +373,7 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
     return;
   }
   if(!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)){
-    const routed=await dispatchCampusReads({question,history,account,route,deadline,
+    const routed=await dispatchCampusReads({question,history,account,route,deadline,evidenceKey,
       allowPlanning:process.env.ASSISTANT_DISCOVERY_ENABLED==='true',
       onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
     if(routed){stream.send(200,routed);return;}

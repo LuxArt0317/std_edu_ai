@@ -1,3 +1,4 @@
+import {previousCampusRun,rememberCampusRun} from './assistantTurnEvidence.js';
 import {Annotation,END,START,StateGraph} from '@langchain/langgraph';
 import {planCampusSequence} from './campusSequencePlan.js';
 import {addLookupLeads,answerWithApplicationApis} from './applicationApiAgent.js';
@@ -81,9 +82,20 @@ const gradeHistoryGraph=new StateGraph(GradeEvidence)
 const hasScore=value=>Boolean(String(value??'').trim())&&!/^[-–—]+$/.test(String(value).trim());
 const realRecord=row=>!['sample','demo','local_demo'].includes(row.sourceMode);
 
-export async function dispatchCampusReads({question,history=[],account=null,route='/',deadline,allowPlanning=true,onProgress=()=>{}}, {
+const retryLookup=/^(?:(?:can|could|would) you )?(?:please )?(?:try(?: searching| looking| checking)? again|(?:search|look|check)(?: for it)? again|retry(?: the (?:search|lookup))?)(?: please)?$/i;
+
+function previousLookupQuestion(question,history){
+ if(!retryLookup.test(trim(question)))return null;
+ const userTurns=history.filter(turn=>turn.role==='user'&&typeof turn.content==='string');
+ return userTurns.findLast(turn=>!retryLookup.test(trim(turn.content)))?.content??null;
+}
+
+export async function dispatchCampusReads({question,history=[],account=null,route='/',deadline,evidenceKey=null,allowPlanning=true,onProgress=()=>{}}, {
   web=searchSchoolWeb,news=answerLatestSchoolNews,readGrades=loadOwnAcademicGrades,readAssessments=loadOwnReleasedAssessments,readMoodle=readLibrary,readTracker=loadOwnOpenAssignments,checklist=answerWeeklyChecklist,plan=planCampusSequence,readWithAgent=answerWithApplicationApis,compose=verificationModelCall,
 }={}){
+  const retriedQuestion=previousLookupQuestion(question,history);
+  question=retriedQuestion??question;
+  const previousRun=retriedQuestion?previousCampusRun(evidenceKey,question,route):null;
   const earlier=/^(?:(?:how|hwo|what) about (?:my |the )?|show (?:me )?(?:my |the )?)?(?:older|earlier|past|previous) (?:moodle |dtm )?assignments$/i.test(trim(question));
   const shortcut=earlier?[{kind:'assignments',moodleOnly:true,earlier:true}]:campusReadTasks(question);
   // Keep explicit transcript and Moodle page queries with their existing scoped handlers.
@@ -91,7 +103,7 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     (/\btranscript\b/i.test(question)||/^\/(?:dtm\/(?:course|grades)(?:[/?#]|$)|school-affairs\/services\/13-1(?:[/?#]|$))/.test(route)))return null;
   const wireless=!shortcut&&publicWirelessFollowUp(question,history);
   if(wireless)return wireless;
-  const tasks=shortcut??(allowPlanning?await plan(question,deadline):null);
+  const tasks=previousRun?.tasks??shortcut??(allowPlanning?await plan(question,deadline):null);
   if(!tasks)return null;
   const until=Math.min(deadline,Date.now()+(shortcut?26000:55000));
   const privateTask=task=>['grades','assignments','priorities','account'].includes(task.kind);
@@ -225,10 +237,14 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
       `\n\nChecked ${result.assignmentCoverage.coursesChecked} imported courses. ${result.assignmentCoverage.byStatus.unknown} listings have unknown submission status. Showing up to eight listings from this saved view; this does not establish the latest live deadlines. [Open Moodle](/dtm).`,
       state:rows.length?'saved Moodle listings':'empty imported view',citations:[...trackerSources,citation('Imported Moodle', '/dtm')],unavailable:!rows.length&&!tracked.length};
   };
+  const incomplete=entry=>!entry?.result||entry.result.unavailable||entry.result.state?.startsWith('empty ');
+  const hasUnresolved=previousRun?.results.some(incomplete);
   const jobs=[];
   for(const [index,task] of tasks.entries()){
     jobs.push((async()=>{
       const label=task.earlier?'Earlier Moodle assignments':topics[task.kind], kind='campus-'+task.kind+(shortcut?'':'-'+index);
+      const saved=hasUnresolved&&task.kind!=='synthesize'&&!task.dependsOn?.length?previousRun.results[index]:null;
+      if(saved&&!incomplete(saved))return {...saved,reused:true};
       const previous=await Promise.all((task.dependsOn??[]).map(dep=>jobs[dep]));
       if(previous.some(entry=>!entry.result||entry.result.unavailable||entry.result.state?.startsWith('empty ' )))
         return {kind,label,result:{answer:task.kind==='synthesize'&&previous.some(entry=>entry.kind.startsWith('campus-grades'))
@@ -243,8 +259,9 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     })());
   }
   const results=await Promise.all(jobs);
-  const activity=results.map(({kind,label,result})=>({kind,label,
-    detail:result?.state??'Source unavailable; no facts inferred.',status:result&&!result.unavailable?'complete':'unavailable'}));
+  rememberCampusRun(evidenceKey,question,route,tasks,results);
+  const activity=results.map(({kind,label,result,reused})=>({kind,label,
+    detail:reused?'Reused the result from your previous lookup.':result?.state??'Source unavailable; no facts inferred.',status:result&&!result.unavailable?'complete':'unavailable'}));
   activity.forEach(onProgress);
   const citations=[...new Map(results.flatMap(({result})=>result?.citations??[]).map(item=>[item.url,item])).values()];
   const answer=results.map(({label,result})=>`${results.length>1?'### '+label+'\n\n':''}${result?.answer??'I couldn’t check this source. The other results are shown separately.'}`).join('\n\n');

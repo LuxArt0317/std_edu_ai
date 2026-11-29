@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Resume mixed chatbot lookups on retry and reuse completed branches within the same conversation (#161).
+
 - Continue incomplete assistant lookups through alternate read-only paths and retain useful source links (#160).
 
 - Use a LangGraph fallback to gather Moodle totals and released assessments in parallel when grade history needs additional sources (#159).

@@ -211,3 +211,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #159: Grade-history fallback now branches to Moodle and released assessments in parallel. 33 local checks passed.
 
 - #160: Added alternate discovery branches and preserved partial evidence across general, assignment, and public lookups. 50 focused local checks passed.
+
+- #161: Retry follow-ups now resume the preceding mixed request and reuse completed branches within the same account and chat. 35 focused checks passed.

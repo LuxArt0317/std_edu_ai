@@ -257,3 +257,34 @@ test('assignment discovery retains saved open items while checking independent M
  assert.match(reply.answer,/Tracker assignment/);
  assert.match(reply.answer,/Moodle assignment · Submission status unknown/);
 });
+
+test('retry resumes the original mixed request and reruns only its incomplete branches',async()=>{
+ const original='do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime';
+ const calls={plan:0,web:0,grades:0,compose:0};
+ const input={account,route:'/campus-assistant',evidenceKey:'fixture-original-retry',deadline:deadline()};
+ const deps={
+  plan:async(q:string)=>{calls.plan++;assert.equal(q,original);return [
+   {kind:'web',question:'Donald Trump latest actions',dependsOn:[]},
+   {kind:'grades',question:'my grades overtime',dependsOn:[]},
+   {kind:'synthesize',question:'compare it with my grades overtime',dependsOn:[0,1]},
+  ];},
+  web:async()=>{calls.web++;return {result:{answer:'Sourced public update.',citations:[{title:'Public update',url:'https://example.test/update'}]}};},
+  readGrades:async()=>{calls.grades++;return {academicGrades:{records:calls.grades===1?[]:[{recordKind:'transcript',courseTitle:'Database Design',gradeText:'87'}]}};},
+  readMoodle:async()=>({enabled:true,courses:[]}),
+  readAssessments:async()=>({complete:true,grades:[]}),
+  compose:async()=>{calls.compose++;return {answer:'The evidence does not establish a causal link.'};},
+ };
+ const first=await dispatchCampusReads({...input,question:original},deps);
+ assert.match(first.answer,/couldn’t compare/);
+ const history=[{role:'user',content:original},{role:'assistant',content:first.answer}];
+ const second=await dispatchCampusReads({...input,history,question:'can you try searching again'},deps);
+ assert.deepEqual(calls,{plan:1,web:1,grades:2,compose:1});
+ assert.match(second.answer,/Sourced public update/);
+ assert.match(second.answer,/Database Design · 87/);
+ assert.match(second.answer,/does not establish a causal link/);
+ assert.match(second.activity[0].detail,/Reused/);
+ const guest=await dispatchCampusReads({...input,account:null,evidenceKey:'different-principal',history,question:'try again'},deps);
+ assert.match(guest.answer,/Sign in to School Affairs/);
+ assert.doesNotMatch(guest.answer,/Database Design/);
+ assert.equal(calls.grades,2);
+});
