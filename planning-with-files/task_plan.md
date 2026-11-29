@@ -1650,3 +1650,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #162: Added circular chat-history usage indicator with exact message and UTF-8 byte limits.
 
 - #161: Replayed the reported comparison retry with an empty transcript and usable Moodle totals. Confirmed the comparison receives those totals and the reused public evidence.
+
+- #164: Route Moodle material inventory questions to the private imported source with qualified coverage and direct links. Local implementation pending deployment.

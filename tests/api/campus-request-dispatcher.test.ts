@@ -309,3 +309,21 @@ test('comparison routing leaves unrelated, scoped and new-topic requests to thei
   assert.equal(reply,null,question);
  }
 });
+
+test('broad Moodle materials questions read the owned import, with direct links and guest isolation',async()=>{
+ const question='What DTM materials do I have?';
+ const reply=await dispatchCampusReads({question,account,deadline:deadline()},{
+  readMoodle:async(owner:unknown,query:unknown)=>{
+   assert.equal(owner,account);
+   assert.deepEqual(query,{view:'materials'});
+   return {enabled:true,courses:[{id:'12',title:'Statistics II'}],
+    activityPage:{total:2},activityCoverage:{coursesChecked:1},
+    activities:[{courseId:'12',title:'Hypothesis testing',url:'/dtm/course/import-12?source=%2Fmod%2Furl%2Fview.php%3Fid%3D64',detailAvailable:false}]};
+  },
+  readWithAgent:async()=>assert.fail('Should use the imported material reader directly'),
+ });
+ assert.match(reply.answer,/2 material listings across 1 checked Moodle courses/);
+ assert.match(reply.answer,/Hypothesis testing.*import-12.*Statistics II.*course outline/);
+ const guest=await dispatchCampusReads({question,deadline:deadline()},{readMoodle:async()=>assert.fail('Unexpected guest read')});
+ assert.match(guest.answer,/Sign in to School Affairs/);
+});
