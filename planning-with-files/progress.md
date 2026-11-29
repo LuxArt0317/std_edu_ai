@@ -122,3 +122,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #162: Added circular chat-history usage indicator with exact message and UTF-8 byte limits.
 
 - #161: Replayed the reported comparison retry with an empty transcript and usable Moodle totals. Confirmed the comparison receives those totals and the reused public evidence.
+
+- #161 regression review: Before and after the comparison routing change, 1,654 evaluation cases passed, 32 failed with identical test names, and 22 skipped. Added scope regression coverage for unrelated questions.

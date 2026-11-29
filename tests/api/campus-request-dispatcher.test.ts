@@ -293,3 +293,19 @@ test('retry resumes the original mixed request and reruns only its incomplete br
  assert.doesNotMatch(guest.answer,/Database Design/);
  assert.equal(calls.grades,2);
 });
+
+test('comparison routing leaves unrelated, scoped and new-topic requests to their existing handlers',async()=>{
+ const history=[{role:'user',content:'do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime'}];
+ const input={account,history,deadline:deadline(),allowPlanning:false};
+ const unexpected=async()=>assert.fail('Comparison routing should not run a lookup');
+ for(const question of [
+  'Thanks, that helps.',
+  'Check my transcript grades.',
+  'Check again and compare my grades with last semester.',
+  'Search again for academic calendar deadlines.',
+  'Tell me about a public figure and compare their policies.',
+ ]){
+  const reply=await dispatchCampusReads({...input,question},{web:unexpected,readGrades:unexpected,readMoodle:unexpected,compose:unexpected});
+  assert.equal(reply,null,question);
+ }
+});

@@ -219,3 +219,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #162: Added circular chat-history usage indicator with exact message and UTF-8 byte limits.
 
 - #161: Replayed the reported comparison retry with an empty transcript and usable Moodle totals. Confirmed the comparison receives those totals and the reused public evidence.
+
+- #161 regression review: Before and after the comparison routing change, 1,654 evaluation cases passed, 32 failed with identical test names, and 22 skipped. Added scope regression coverage for unrelated questions.
