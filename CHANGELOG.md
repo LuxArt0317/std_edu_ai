@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Recheck source coverage when general account discovery stops on an empty view (#165).
+
 - Answer broad Moodle materials questions from the owned imported course outlines (#164).
 
 - Keep public comparisons on the same grade lookup as standalone questions, including retry follow-ups (#161).

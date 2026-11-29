@@ -1652,3 +1652,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #161: Replayed the reported comparison retry with an empty transcript and usable Moodle totals. Confirmed the comparison receives those totals and the reused public evidence.
 
 - #164: Route Moodle material inventory questions to the private imported source with qualified coverage and direct links. Local implementation pending deployment.
+
+- #165: General discovery now checks an alternate authorized read after an empty view, including when planning stops. Verified Moodle materials, quizzes, tuition receipts, and existing grade coverage locally.
