@@ -115,3 +115,41 @@ test('a delegated lookup follows a retrieved page and preserves its lead when ve
  assert.match(partial.answer,/Registrar contact/);
  assert.doesNotMatch(partial.answer,/Unsupported statement/);
 });
+
+test('an empty general Moodle lookup checks the actual imported materials and quizzes even if the planner stops',async()=>{
+ const op={id:'records.get',method:'GET',path:'/api/affairs-data',description:'Owned Moodle imports',readOnly:true,callable:true};
+ for(const topic of ['materials','quizzes']){
+  const calls:any[]=[];
+  const steps=[decision('describe'),decision('read',{queryJson:'{"scope":"dtm","view":"overview"}'}),decision('delegate')];
+  const answer=await answerWithApplicationApis({...base,deadline:Date.now()+60000,question:`What DTM ${topic} do I have?`},{
+   ...deps,operations:()=>[op],unified:true,decide:async()=>steps.shift(),
+   invoke:async(_owner:any,call:any)=>{calls.push(call.query);return {...result,path:op.path,data:calls.length===1?{courses:[],materials:[],status:'ok'}:{rows:[{title:'Statistics resource'}]}};},
+   checkCoverage:async()=>({complete:true}),
+   compose:async({evidence,candidate}:any)=>{
+    assert.match(evidence.map((row:any)=>row.content).join(' '),/Statistics resource/);
+    return {...candidate,answer:'I found Statistics resource.'};
+   },
+  });
+  assert.deepEqual(calls,[{scope:'dtm',view:'overview'},{scope:'dtm-library',view:topic}]);
+  assert.match(answer?.answer??'',/Statistics resource/);
+ }
+});
+
+test('general recovery reviews an empty fees view after planning stops',async()=>{
+ const steps=[decision('describe'),decision('read',{queryJson:'{"scope":"fee-balance"}'}),decision('delegate')];
+ const scopes:string[]=[];
+ const answer=await answerWithApplicationApis({...base,deadline:Date.now()+60000,question:'Which tuition payments or receipts can I see?'},{
+  ...deps,unified:true,decide:async()=>steps.shift(),
+  invoke:async(_owner:any,call:any)=>{scopes.push(call.query.scope);return {...result,data:scopes.length===1?{records:[],count:0}:{records:[{amount:1200,label:'Payment receipt'}]}};},
+  checkCoverage:async(_name:string,_schema:unknown,_instructions:string,input:any)=>{
+   assert.equal(input.completedReads[0].emptyView,true);
+   return {complete:false,nextOperationId:'records.get',nextQueryJson:'{"scope":"fee-payment-history"}',nextBodyJson:'{}'};
+  },
+  compose:async({evidence,candidate}:any)=>{
+   assert.match(evidence.map((row:any)=>row.content).join(' '),/Payment receipt/);
+   return {...candidate,answer:'I found a payment receipt for 1200.'};
+  },
+ });
+ assert.deepEqual(scopes,['fee-balance','fee-payment-history']);
+ assert.match(answer?.answer??'',/payment receipt/);
+});

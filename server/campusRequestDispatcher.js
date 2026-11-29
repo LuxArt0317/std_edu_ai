@@ -28,7 +28,8 @@ function assignmentRequest(question) {
 }
 const publicNews=/^(?:(?:can|could) you )?(?:search (?:about|abuot|for)|look up) ([\p{L}]+(?:[ ’'-][\p{L}]+){1,4}?) (?:about |for )?(?:his |her |their |the )?latest updates$/iu;
 const priorities=/^(?:check (?:if there (?:are|is) )?)?(?:anything|what) i (?:need|should) to prioritize(?: this week)?$/i;
-const topics={public:'Campus information',account:'Your School Affairs records',synthesize:'Putting it together',priorities:'What to prioritize this week',web:'Public web updates',grades:'Your grades',news:'School news',wifi:'Wi-Fi setup',assignments:'Latest Moodle assignments'};
+const materials=/^(?:what (?:dtm|moodle) (?:teaching |course )?materials (?:do i have|are available)|(?:(?:can you )?(?:check|list|show)(?: me)?|what are) my (?:dtm|moodle) (?:teaching |course )?materials)(?: for this (?:course|subject|class))?$/i;
+const topics={materials:'Moodle materials',public:'Campus information',account:'Your School Affairs records',synthesize:'Putting it together',priorities:'What to prioritize this week',web:'Public web updates',grades:'Your grades',news:'School news',wifi:'Wi-Fi setup',assignments:'Latest Moodle assignments'};
 const transcript='/school-affairs/services/13-1/transcript';
 const citation=(title,url)=>({chunkId:'campus-task:'+url,title,url,sourceName:title});
 const escape=text=>String(text??'').replace(/[\\`*_{}[\]()<>#!|]/g,'\\$&').replace(/[\r\n]/g,' ');
@@ -42,6 +43,7 @@ export function campusReadTasks(question) {
     if(isWeeklyChecklist(q)||priorities.test(q))return {kind:'priorities'};
     if(grades.test(q))return {kind:'grades'};
     if(wifi.test(q))return {kind:'wifi',question:q};
+    if(materials.test(q))return {kind:'materials',question:q};
     const assignment=assignmentRequest(q);
     if(assignment)return assignment;
     if(isLatestSchoolNews(q))return {kind:'news',question:q};
@@ -52,7 +54,7 @@ export function campusReadTasks(question) {
     return null;
   });
   if(tasks.some(task=>!task)||new Set(tasks.map(task=>task.kind)).size!==tasks.length)return null;
-  if(tasks.length===1&&!['wifi','assignments','grades'].includes(tasks[0].kind))return null;
+  if(tasks.length===1&&!['wifi','assignments','grades','materials'].includes(tasks[0].kind))return null;
   return tasks;
 }
 
@@ -124,7 +126,7 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     ?{...task,kind:'grades'}:task);
   if(!tasks)return null;
   const until=Math.min(deadline,Date.now()+(shortcut?.length===1?26000:55000));
-  const privateTask=task=>['grades','assignments','priorities','account'].includes(task.kind);
+  const privateTask=task=>['grades','materials','assignments','priorities','account'].includes(task.kind);
   const run=async (task,previous)=>{
     if(privateTask(task)&&!account)
       return {answer:'[Sign in to School Affairs](/school-affairs/login) to check your own records.',state:'sign-in required',unavailable:true,citations:[]};
@@ -174,6 +176,27 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
         {role:'user',content:task.question},
       ]);
       return result?{...result,state:'saved guide; device settings may need confirmation'}:discover();
+    }
+    if(task.kind==='materials'){
+      const scoped=/\bfor this (?:course|subject|class)$/i.test(task.question);
+      const courseId=scoped?/^\/dtm\/course\/import-(\d{1,12})(?:[/?#]|$)/.exec(route)?.[1]:null;
+      if(scoped&&!courseId)return {answer:'Open the Moodle course you want to check, or tell me its name.',state:'course needed',unavailable:true};
+      const library=await readMoodle(account,{view:'materials',...(courseId?{course_id:courseId}:{})}).catch(()=>null);
+      const url=courseId?'/dtm/course/import-'+courseId:'/dtm';
+      if(!library?.enabled||!library.activityPage)return {
+        answer:`I couldn’t load your imported Moodle materials. [Open Moodle](${url}).`,state:'Moodle materials unavailable',unavailable:true};
+      const courses=new Map(library.courses.map(course=>[course.id,course]));
+      const rows=(library.activities??[]).slice(0,10);
+      const heading=rows.length?`I found ${library.activityPage.total} material listings across ${library.activityCoverage.coursesChecked} checked Moodle courses. Here are ${rows.length} of them:`:
+        'The saved Moodle capture returned no material listings for this scope.';
+      const lines=rows.map(row=>{
+        const link=/^\/dtm\/course\/import-\d+(?:\?source=[\w%.-]+)?$/.test(row.url??'')?`[${escape(row.title)}](${row.url})`:escape(row.title);
+        const course=courses.get(row.courseId);
+        return `- ${link}${course?' · '+escape(course.title):''}${row.detailAvailable?'':' · Listed in the course outline'}`;
+      });
+      return {answer:[heading,lines.join('\n'),`[Open Moodle](${url}).`].filter(Boolean).join('\n\n'),
+        state:rows.length?'Moodle materials found':'empty Moodle material view',unavailable:!rows.length,
+        citations:[citation('Imported Moodle materials',url)]};
     }
     if(task.kind==='grades'){
       const collect=async (label,callback)=>{
