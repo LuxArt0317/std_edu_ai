@@ -6,7 +6,7 @@ import {moodleMaterialTitle} from '../server/moodleMaterialIntent.js';
 import {presentMoodleReply} from '../server/moodleCourseViews.js';
 import {answerSocialConversation} from '../server/socialConversation.js';
 import {openAssistantMemory} from '../server/assistantMemory.js';
-import {answerWithApplicationApis} from '../server/applicationApiAgent.js';
+import {addLookupLeads,answerWithApplicationApis} from '../server/applicationApiAgent.js';
 import {isAdditionalPublicGuidanceQuestion,additionalPublicGuidanceRoute} from '../server/publicSignedInDispatch.js';
 import {assistantRequestDeadline} from '../server/assistantRequestBudget.js';
 import {conversationalGuidance} from '../server/conversationalGuidance.js';
@@ -359,20 +359,22 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
     if(!memory){response.status(503).json({error:'Account memory is not configured or is temporarily unavailable.'});return;}
     try{const clear=/clear$/i.test(question.trim());if(clear)await memory.clear();response.status(200).json({status:'answered',answer:clear?'I cleared your saved account memory. Existing conversations are unchanged.':`Your account has ${memory.count} historical answer snapshots. Use /memory clear to delete them.`,citations:[],suggestedQuestions:[]});}catch{response.status(503).json({error:'Memory deletion could not be confirmed. Please try again.'});}return;
   }
+  const conversationHistory=history;
   if(memory)history=memory.context(question,history);
   const stream=createAssistantStream(input?.stream===true,response);
   const evidenceKey=hasProbe?null:turnEvidenceKey(value(request.headers['x-stu-conversation-id']),'account:'+account.user.id);
   const reused=!(Array.isArray(input?.images)&&input.images.length)&&reuseTurnEvidence(evidenceKey,question);
   if(reused){stream.send(200,reused);return;}
+  let lookupLeads: Array<{chunkId:string;title:string;url:string}>=[];
   const send=stream.send.bind(stream);let memoryPending=Promise.resolve();
-  stream.send=(status,payload)=>{memoryPending=(status===200?presentMoodleReply(account,payload):Promise.resolve(payload)).then(async presented=>{if(status===200&&memory)try{await memory.remember(question,presented);}catch{console.warn('Assistant memory save unavailable',{code:'memory_store_unavailable'});}if(status===200)rememberTurnEvidence(evidenceKey,presented);send(status,presented);});};
+  stream.send=(status,payload)=>{payload=addLookupLeads(payload,lookupLeads);memoryPending=(status===200?presentMoodleReply(account,payload):Promise.resolve(payload)).then(async presented=>{if(status===200&&memory)try{await memory.remember(question,presented);}catch{console.warn('Assistant memory save unavailable',{code:'memory_store_unavailable'});}if(status===200)rememberTurnEvidence(evidenceKey,presented);send(status,presented);});};
   try {
   if(!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)&&isWeeklyChecklist(question)){
     stream.send(200,await answerWeeklyChecklist(account,question,{deadline}));
     return;
   }
   if(!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)){
-    const routed=await dispatchCampusReads({question,history,account,route,deadline,
+    const routed=await dispatchCampusReads({question,history:conversationHistory,account,route,deadline,evidenceKey,
       allowPlanning:process.env.ASSISTANT_DISCOVERY_ENABLED==='true',
       onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
     if(routed){stream.send(200,routed);return;}
@@ -392,7 +394,7 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
     return;
   }
   if(process.env.ASSISTANT_DISCOVERY_ENABLED==='true'&&!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)){
-    const result=await answerWithApplicationApis({account,question,history,route,deadline,evidenceKey,onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)},{unified:true,maxSteps:12});
+    const result=await answerWithApplicationApis({account,question,history,route,deadline,evidenceKey,onPartial:links=>{lookupLeads=links;},onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)},{unified:true,maxSteps:12});
     if(result){stream.send(200,result);return;}
   }
   if(process.env.ASSISTANT_DISCOVERY_ENABLED!=='true'&&process.env.ASSISTANT_API_TOOLS_ENABLED==='true'&&!hasProbe&&!isAcademicGradesQuestion(question,route,history)&&!isNativeDtmGradeOnlyQuestion(question,route,history)&&!(Array.isArray(input?.images)&&input.images.length)){

@@ -72,10 +72,10 @@ function schoolSearchContext(urls) {
   }
   return { keys, hints: [...hints.values()] };
 }
-const webCitation = ({url,title}) => ({
+const webCitation = ({url,title},general=false) => ({
   chunkId:`web:${createHash('sha256').update(url).digest('hex').slice(0,24)}`,
   claim:'Live web source; not a reviewed knowledge-base document.', title,
-  sourceName:official(url)?'STU official website · Live web':'External source about STU · Live web',
+  sourceName:general?'Public web source':official(url)?'STU official website · Live web':'External source about STU · Live web',
   url,locator:null,effectiveAt:null,reviewedAt:null,origin:'web',
 });
 function toolSources(payload, officialOnly) {
@@ -140,7 +140,7 @@ function parseGeneralWebAnswer(payload,chineseQuestion) {
   for(const part of parts){
     for(const annotation of part.annotations??[]){
       const url=annotation.type==='url_citation'?safeWebSource(annotation.url):null;
-      if(url&&!cited.has(url))cited.set(url,webCitation({url,title:String(annotation.title||new URL(url).hostname).slice(0,180)}));
+      if(url&&!cited.has(url))cited.set(url,webCitation({url,title:String(annotation.title||new URL(url).hostname).slice(0,180)},true));
     }
   }
   if(!cited.size)return null;
@@ -166,6 +166,7 @@ export async function searchSchoolWeb(question, options = {}) {
   const alternateDiscovery = followUp && options.alternateDiscovery === true;
   const deeperDiscovery = followUp && (options.deeperDiscovery === true || alternateDiscovery);
   let attempted = false;
+  let providerResponded = false;
   const discoveredLinks = new Map();
   for (const officialOnly of options.general ? [false] : followUp ? [true] : [true,false]) {
     const remaining = deadline-Date.now();
@@ -223,11 +224,12 @@ export async function searchSchoolWeb(question, options = {}) {
         continue;
       }
       const payload = await response.json();
+      providerResponded = true;
       const result = options.general?parseGeneralWebAnswer(payload,chineseQuestion):parseWebAnswer(payload,officialOnly,chineseQuestion);
       if (followUp) {
         // The retry is evidence discovery, not an alternative provider draft.
         // Prioritize tool-backed citations, then use other URLs seen by the tool.
-        const discovered = [...(result?.citations || []), ...[...toolSources(payload,true).values()].map(webCitation)];
+        const discovered = [...(result?.citations || []), ...[...toolSources(payload,true).values()].map(source=>webCitation(source))];
         const fresh = checked?.keys.size
           ? discovered.filter(item => !checked.keys.has(checkedSchoolSourceKey(item.url))) : discovered;
         return {result:null,attempted,discoveredSources:[...new Map(fresh.map(item=>[item.chunkId,item])).values()].slice(0,8)};
@@ -235,7 +237,7 @@ export async function searchSchoolWeb(question, options = {}) {
       if (result) {
         for (const [url, source] of toolSources(payload,true)) {
           if (discoveredLinks.size >= 8) break;
-          if (!result.citations.some(citation => citation.url === url)) discoveredLinks.set(url,webCitation(source));
+          if (!result.citations.some(citation => citation.url === url)) discoveredLinks.set(url,webCitation(source,options.general));
         }
         const discoveredSources = [...discoveredLinks.values()].filter(lead => !result.citations.some(citation => citation.url === lead.url));
         return {result,attempted,...(discoveredSources.length ? {discoveredSources} : {})};
@@ -248,7 +250,7 @@ export async function searchSchoolWeb(question, options = {}) {
       // proposed answer is malformed, unrelated or supported by invented URLs.
       for (const [url, source] of sources) {
         if (discoveredLinks.size >= 8) break;
-        if (official(url)) discoveredLinks.set(url,webCitation(source));
+        if (options.general || official(url)) discoveredLinks.set(url,webCitation(source,options.general));
       }
       const answerUrls = typeof parsed?.answer === 'string' ? [...parsed.answer.matchAll(/https?:\/\/[^\s<>"\])]+/g)].map(match => safeWebSource(match[0].replace(/[.,;!?]+$/,''))) : [];
       console.warn('school web search returned no verifiable answer', {
@@ -272,5 +274,5 @@ export async function searchSchoolWeb(question, options = {}) {
       });
     }
   }
-  return {result:null,attempted,...(discoveredLinks.size ? {discoveredSources:[...discoveredLinks.values()]} : {})};
+  return {result:null,attempted,...(attempted&&!providerResponded?{providerUnavailable:true}:{}),...(discoveredLinks.size ? {discoveredSources:[...discoveredLinks.values()]} : {})};
 }

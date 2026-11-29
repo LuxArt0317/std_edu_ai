@@ -199,3 +199,25 @@ University fallback is implemented locally. The original iOS guide did not load 
 Release candidate includes pending assistant updates and hosted replay seeding. Production uses the existing Supabase-backed Moodle snapshot.
 
 - Issue #156: PR #157 packages the cloud release and hosted Evaluation Lab replay. The first Vercel Preview built. The full assistant evaluation still has 29 failing assertions after the routing fix, so production remains at 7b1de3b.
+
+- #158: Use Moodle in campus assistant replies, preserving source URLs and internal identifiers.
+
+- #159: Fixed mixed public lookups and transcript comparisons. Replayed the reported prompt with controlled sources. Production was not changed.
+
+- #159 follow-up: Keep public source leads visible alongside successfully retrieved transcript rows when comparison is unavailable.
+
+- #159: Added Moodle fallback for general grade questions. Verified 16 local dispatcher and database checks, including empty and failed transcript reads and guest isolation.
+
+- #159: Grade-history fallback now branches to Moodle and released assessments in parallel. 33 local checks passed.
+
+- #160: Added alternate discovery branches and preserved partial evidence across general, assignment, and public lookups. 50 focused local checks passed.
+
+- #161: Retry follow-ups now resume the preceding mixed request and reuse completed branches within the same account and chat. 35 focused checks passed.
+
+- #161 follow-up: Replayed the longer retry wording and a prior failed retry. Broad grade-history clauses use the fallback graph even if planned as generic account reads.
+
+- #162: Added circular chat-history usage indicator with exact message and UTF-8 byte limits.
+
+- #161: Replayed the reported comparison retry with an empty transcript and usable Moodle totals. Confirmed the comparison receives those totals and the reused public evidence.
+
+- #161 regression review: Before and after the comparison routing change, 1,654 evaluation cases passed, 32 failed with identical test names, and 22 skipped. Added scope regression coverage for unrelated questions.

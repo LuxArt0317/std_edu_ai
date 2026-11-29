@@ -72,3 +72,17 @@ export function rememberVerifiedReads(key, candidates, approvedIds, now=Date.now
   reads.set(key,{results,observedAt:now});
   while(reads.size>maxEntries)reads.delete(reads.keys().next().value);
 }
+
+
+const campusRuns=new Map();
+export function rememberCampusRun(key,question,route,tasks,results,now=Date.now()){
+ if(!key)return;
+ for(const [id,entry] of campusRuns)if(now-entry.at>=lifetime)campusRuns.delete(id);
+ campusRuns.delete(key);
+ campusRuns.set(key,{question,route,tasks,results,at:now});
+ while(campusRuns.size>maxEntries)campusRuns.delete(campusRuns.keys().next().value);
+}
+export function previousCampusRun(key,question,route,now=Date.now()){
+ const run=key&&campusRuns.get(key);
+ return run&&run.question===question&&run.route===route&&now-run.at<lifetime?run:null;
+}

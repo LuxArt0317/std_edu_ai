@@ -3,7 +3,7 @@ import {answerWeeklyChecklist,isWeeklyChecklist} from './assistantWeeklyChecklis
 import {rememberTurnEvidence,reuseTurnEvidence,turnEvidenceKey} from './assistantTurnEvidence.js';
 import {answerLatestSchoolNews} from './schoolNews.js';
 import {answerSocialConversation} from './socialConversation.js';
-import {answerWithApplicationApis} from './applicationApiAgent.js';
+import {addLookupLeads,answerWithApplicationApis} from './applicationApiAgent.js';
 import {guestAssistantAccess,guestSignInAnswer} from './guestAssistantAccess.js';
 import {publicAdmissionResponseNeeds} from './publicAdmissionResponseNeeds.js';
 import {publicProspectusResponseNeeds} from './publicProspectusResponseNeeds.js';
@@ -430,7 +430,8 @@ export function createResearchAssistantHandler(dependencies = {}) {
         const reused = !input.images.length && reuseTurnEvidence(cacheKey,input.question);
         if(reused){stream.send(200,reused);return;}
         const send = stream.send.bind(stream);
-        stream.send=(status,payload)=>{if(status===200)rememberTurnEvidence(cacheKey,payload);send(status,payload);};
+        let lookupLeads=[];
+        stream.send=(status,payload)=>{payload=addLookupLeads(payload,lookupLeads);if(status===200)rememberTurnEvidence(cacheKey,payload);send(status,payload);};
 
         if(input.images.length&&isImageDescriptionQuestion(input.question)){
             const imageReply=await answerAttachedImage({question:input.question,images:input.images,history:input.history,
@@ -443,7 +444,7 @@ export function createResearchAssistantHandler(dependencies = {}) {
             return;
         }
         const routed = !input.images.length && await dispatchCampusReads({
-            question:input.question,history:input.history,deadline:assistantRequestDeadline(Date.now()),
+            question:input.question,history:input.history,route:input.route,deadline:assistantRequestDeadline(Date.now()),evidenceKey:cacheKey,
             allowPlanning:process.env.ASSISTANT_DISCOVERY_ENABLED==='true',
             onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status),
         });
@@ -463,13 +464,14 @@ export function createResearchAssistantHandler(dependencies = {}) {
             !searchKind.personal && !searchKind.irrelevant && !input.question.includes('@')) {
             const searchStarted = Date.now();
             stream.progress('web', 'Searching the public web', 'Looking for sources about your request.');
-            const { result } = await searchSchoolWeb(input.question, {
+            const { result, discoveredSources=[] } = await searchSchoolWeb(input.question, {
                 general: true,
                 deadline: searchStarted + 20000,
             });
+            if(!result)lookupLeads=discoveredSources.slice(0,4);
             stream.send(200, {
                 status: result ? 'answered' : 'handoff',
-                answer: result?.answer || 'I couldn’t find a usable source for that search. Could you try a more specific name or topic?',
+                answer: result?.answer || (discoveredSources.length?'I couldn’t verify an answer from this search.':'I couldn’t find a usable source for that search. Could you try a more specific name or topic?'),
                 citations: result?.citations || [],
                 suggestedQuestions: [],
                 grounding: { source: 'web', webSearched: Boolean(result), officialOnly: false,
@@ -481,7 +483,7 @@ export function createResearchAssistantHandler(dependencies = {}) {
             return;
         }
         if(process.env.ASSISTANT_DISCOVERY_ENABLED==='true'&&!input.images.length){
-            const result=await (dependencies.discover||answerWithApplicationApis)({account:null,question:input.question,history:input.history,route:input.route,deadline:assistantRequestDeadline(Date.now()),onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)},{unified:true,maxSteps:12});
+            const result=await (dependencies.discover||answerWithApplicationApis)({account:null,question:input.question,history:input.history,route:input.route,deadline:assistantRequestDeadline(Date.now()),onPartial:links=>{lookupLeads=links;},onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)},{unified:true,maxSteps:12});
             if(result){stream.send(200,result);return;}
         }
         const retrievalQuestion=access?.access==='public'&&access.publicQuestion?access.publicQuestion:input.question;

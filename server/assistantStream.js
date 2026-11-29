@@ -1,4 +1,4 @@
-import {hasDemoWording,studentAssistantReply} from './assistantStudentPresentation.js';
+import {hasDemoWording,moodleDisplayText,studentAssistantReply} from './assistantStudentPresentation.js';
 /** Send observed assistant work as SSE, while retaining JSON for older clients. */
 export function createAssistantStream(requested, response) {
   const enabled = requested === true && typeof response.write === 'function' && typeof response.end === 'function';
@@ -18,7 +18,7 @@ export function createAssistantStream(requested, response) {
     enabled,
     progress(kind, label, detail, status = 'running') {
       if(hasDemoWording(label)||hasDemoWording(detail))return;
-      event('progress', {kind, label, detail, status});
+      event('progress', {kind, label:moodleDisplayText(label), detail:moodleDisplayText(detail), status});
     },
     observation(kind, receipt) {
       if(typeof kind==='string'&&/^evaluation-[a-z-]{1,48}$/u.test(kind)&&typeof receipt==='string'&&receipt.length<=8192)

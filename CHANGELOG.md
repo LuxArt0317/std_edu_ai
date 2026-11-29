@@ -1,6 +1,26 @@
 # Changelog
 ## Unreleased
 
+- Keep public comparisons on the same grade lookup as standalone questions, including retry follow-ups (#161).
+
+- Show a circular conversation context meter in the Campus Assistant composer (#162).
+
+- Resolve repeated retry wording against the original chat request, including “you know what I mean” (#161).
+
+- Resume mixed chatbot lookups on retry and reuse completed branches within the same conversation (#161).
+
+- Continue incomplete assistant lookups through alternate read-only paths and retain useful source links (#160).
+
+- Use a LangGraph fallback to gather Moodle totals and released assessments in parallel when grade history needs additional sources (#159).
+
+- Fall back to owned Moodle course scores when the general grade lookup cannot find transcript grades (#159).
+
+- Keep retrieved public source links visible when a mixed lookup cannot verify a summary (#159).
+
+- Resolve public references and preserve transcript results in mixed grade comparisons (#159).
+
+- Call the learning platform Moodle in campus assistant answers and activity (#158).
+
 - Include the signed-in conversation replay in the hosted Evaluation Lab (#156).
 - Find named imported Moodle materials across owned courses, including follow-up questions (#136).
 

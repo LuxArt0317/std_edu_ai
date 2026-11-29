@@ -75,6 +75,7 @@ test('grades and priorities are separate reads and an empty transcript keeps the
  assert.deepEqual(campusReadTasks(q)?.map(task=>task.kind),['grades','priorities']);
  const reply=await dispatchCampusReads({question:q,account,deadline:deadline()},{
   readGrades:async()=>({academicGrades:{records:[]}}),
+  readMoodle:async()=>({enabled:true,courses:[]}),
   checklist:async(owner:unknown)=>{assert.equal(owner,account);return {status:'answered',answer:'Priority checklist fixture.',citations:[]};},
  });
  assert.match(reply.answer,/no grade rows/);
@@ -169,4 +170,142 @@ test('older assignment follow-up reads earlier imported terms and skips the curr
  });
  assert.match(reply.answer,/Older lab · 114學年度第2學期 · Submission status unknown/);
  assert.doesNotMatch(reply.answer,/sample/i);
+});
+
+test('public-figure and grade history comparison resolves the public name and reads the owned transcript',async()=>{
+ const {planCampusSequence}=await import('../../server/campusSequencePlan.js');
+ const question='do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime';
+ const tasks=await planCampusSequence(question,deadline(),async()=>({tasks:[
+  {kind:'web',question:'check his latest actions',publicContext:'donald trump',dependsOn:[]},
+  {kind:'grades',question:'my grades overtime',publicContext:'',dependsOn:[]},
+  {kind:'synthesize',question:'compare it with my grades overtime',publicContext:'',dependsOn:[0,1]},
+ ]}));
+ assert.ok(tasks);
+ const result=await dispatchCampusReads({question,account:{user:{id:'owner'}} as any,deadline:deadline()},{
+  plan:async()=>tasks,
+  web:async(query:string)=>{
+   assert.equal(query,'What are the latest public actions involving donald trump?');
+   return {result:null,attempted:true,discoveredSources:[{title:'Public update',url:'https://example.com/update'}]};
+  },
+  readGrades:async(account:any,view:string)=>{
+   assert.equal(account.user.id,'owner');
+   assert.equal(view,'transcript');
+   return {academicGrades:{records:[{recordKind:'transcript',academicYear:114,semester:2,courseTitle:'Database Design',gradeText:'87'}]}};
+  },
+  compose:async()=>assert.fail('Cannot compare without public evidence'),
+ });
+ assert.match(result.answer,/Academic year 114, semester 2 · Database Design · 87/);
+ assert.match(result.answer,/Public update.*example\.com\/update/);
+ assert.match(result.answer,/couldn’t verify a summary/);
+ assert.match(result.answer,/overlap, that alone would not show what affected your grades/);
+});
+
+test('grade fallback shows owned Moodle totals after empty or failed transcript reads',async()=>{
+ for(const transcriptFails of [false,true]){
+  const calls:string[]=[];
+  const reply=await dispatchCampusReads({question:'what are my grades?',account,deadline:deadline()},{
+   readGrades:async()=>{
+    calls.push('transcript');
+    if(transcriptFails)throw Error('private internal error');
+    return {academicGrades:{records:[]}};
+   },
+   readAssessments:async()=>{calls.push('assessments');return {complete:true,grades:[{sourceMode:'verified',label:'Midterm',score:81,maximum:100}]};},
+   readMoodle:async(owner:unknown,query:unknown)=>{
+    assert.equal(owner,account);
+    assert.deepEqual(query,{view:'grades'});
+    calls.push('Moodle');
+    return {enabled:true,courses:[
+      {id:'81787',title:'Statistics II',term:'114學年度第2學期',gradeText:'126/130',percentageText:'96.92%'},
+      {id:'81788',title:'Unknown total',gradeText:'-'},
+    ]};
+   },
+  });
+  assert.equal(calls[0],'transcript');
+  assert.deepEqual(calls.slice(1).sort(),['Moodle','assessments']);
+  assert.match(reply.answer,/Midterm · 81\/100/);
+  assert.match(reply.answer,transcriptFails?/couldn’t load your transcript/:/no grade rows/);
+  assert.match(reply.answer,/Statistics II\]\(\/dtm\/course\/import-81787\/grades\).*126\/130/);
+  assert.match(reply.answer,/Moodle scores, separate from your academic transcript/);
+  assert.doesNotMatch(reply.answer,/Unknown total|private internal error/);
+ }
+});
+
+test('guest grade questions perform no transcript or Moodle reads',async()=>{
+ const fail=async()=>assert.fail('Unexpected guest grade lookup');
+ const reply=await dispatchCampusReads({question:'what are my grades?',deadline:deadline()},{readGrades:fail,readMoodle:fail});
+ assert.match(reply.answer,/Sign in to School Affairs/);
+});
+
+test('grade-history graph keeps successful sources when another branch fails',async()=>{
+ const reply=await dispatchCampusReads({question:'show all my grades over time',account,deadline:deadline()},{
+  readGrades:async()=>({academicGrades:{records:[{recordKind:'transcript',courseTitle:'Database Design',gradeText:'87'}]}}),
+  readMoodle:async()=>{throw Error('Moodle store unavailable');},
+  readAssessments:async()=>({complete:true,grades:[{sourceMode:'verified',label:'Final exam',score:91,maximum:100}]}),
+ });
+ assert.match(reply.answer,/Database Design · 87/);
+ assert.match(reply.answer,/couldn’t load your saved Moodle grades/);
+ assert.match(reply.answer,/Final exam · 91/);
+});
+
+test('assignment discovery retains saved open items while checking independent Moodle entries',async()=>{
+ const reply=await dispatchCampusReads({question:'check my assignments',account,deadline:deadline()},{
+  readTracker:async()=>({rows:[{status:'open',title:'Tracker assignment'}]}),
+  readMoodle:async()=>({enabled:true,assignments:[{title:'Moodle assignment',status:'unknown'}],
+   assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}}}),
+ });
+ assert.match(reply.answer,/Tracker assignment/);
+ assert.match(reply.answer,/Moodle assignment · Submission status unknown/);
+});
+
+test('retry resumes the original mixed request and reruns only its incomplete branches',async()=>{
+ const original='do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime';
+ const calls={web:0,grades:0,moodle:0,compose:0};
+ const input={account,route:'/campus-assistant',evidenceKey:'fixture-original-retry',deadline:deadline(),allowPlanning:false};
+ const deps={
+  web:async()=>{calls.web++;return {result:{answer:'Sourced public update.',citations:[{title:'Public update',url:'https://example.test/update'}]}};},
+  readGrades:async()=>{calls.grades++;return {academicGrades:{records:[]}};},
+  readMoodle:async()=>{calls.moodle++;return {enabled:true,courses:calls.moodle===1?[]:[
+   {id:'81787',title:'Database Design',term:'112學年度第2學期',gradeText:'166/200',percentageText:'83%'},
+  ]};},
+  readAssessments:async()=>({complete:true,grades:[]}),
+  compose:async(_name:string,_schema:unknown,_instructions:string,input:{question:string;results:string[]})=>{
+   calls.compose++;assert.equal(input.question,original);
+   assert.match(input.results.join(' '),/Database Design.*166\/200/);
+   return {answer:'The evidence does not establish a causal link.'};
+  },
+ };
+ const first=await dispatchCampusReads({...input,question:original},deps);
+ assert.match(first.answer,/couldn’t compare/);
+ const history=[{role:'user',content:original},{role:'assistant',content:first.answer}];
+ const second=await dispatchCampusReads({...input,history:[
+  ...history,{role:'user',content:'can you try searching again'},
+  {role:'assistant',content:'What would you like me to search for again?'},
+  {role:'user',content:'can you try searching again you know what i mean'},
+  {role:'assistant',content:'No academic transcript rows.'},
+ ],question:'check again and compoare base on my previous propmts'},deps);
+ assert.deepEqual(calls,{web:1,grades:2,moodle:2,compose:1});
+ assert.match(second.answer,/Sourced public update/);
+ assert.match(second.answer,/Database Design.*166\/200/);
+ assert.match(second.answer,/does not establish a causal link/);
+ assert.match(second.activity[0].detail,/Reused/);
+ const guest=await dispatchCampusReads({...input,account:null,evidenceKey:'different-principal',history,question:'try again'},deps);
+ assert.match(guest.answer,/Sign in to School Affairs/);
+ assert.doesNotMatch(guest.answer,/Database Design/);
+ assert.equal(calls.grades,2);
+});
+
+test('comparison routing leaves unrelated, scoped and new-topic requests to their existing handlers',async()=>{
+ const history=[{role:'user',content:'do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime'}];
+ const input={account,history,deadline:deadline(),allowPlanning:false};
+ const unexpected=async()=>assert.fail('Comparison routing should not run a lookup');
+ for(const question of [
+  'Thanks, that helps.',
+  'Check my transcript grades.',
+  'Check again and compare my grades with last semester.',
+  'Search again for academic calendar deadlines.',
+  'Tell me about a public figure and compare their policies.',
+ ]){
+  const reply=await dispatchCampusReads({...input,question},{web:unexpected,readGrades:unexpected,readMoodle:unexpected,compose:unexpected});
+  assert.equal(reply,null,question);
+ }
 });

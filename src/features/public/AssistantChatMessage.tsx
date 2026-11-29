@@ -1,4 +1,4 @@
-import {hasDemoWording,studentAnswerText,studentAssistantReply} from '../../../server/assistantStudentPresentation.js';
+import {hasDemoWording,moodleDisplayText,studentActivityStep,studentAnswerText,studentAssistantReply} from '../../../server/assistantStudentPresentation.js';
 import {AssistantCourseResults} from "./AssistantCourseResults";
 import {academicSourceViews} from "../../../server/academicSourcePolicy.js";
 import "./AssistantChatMessage.css";
@@ -30,9 +30,9 @@ export function AssistantChatMessage({message, embedded=false, english=false, ac
  if(!readOnly&&message.role==='assistant'){
   const withheld=hasDemoWording(message.content);
   message={...message,content:studentAnswerText(message.content),
-    acknowledgment:hasDemoWording(message.acknowledgment)?undefined:message.acknowledgment,
-    updates:message.updates?.filter(note=>!hasDemoWording(note.text)),
-    activity:message.activity?.filter(step=>!hasDemoWording(step.label)&&!hasDemoWording(step.detail)),
+    acknowledgment:hasDemoWording(message.acknowledgment)?undefined:moodleDisplayText(message.acknowledgment),
+    updates:message.updates?.filter(note=>!hasDemoWording(note.text)).map(note=>({...note,text:moodleDisplayText(note.text)})),
+    activity:message.activity?.filter(step=>!hasDemoWording(step.label)&&!hasDemoWording(step.detail)).map(studentActivityStep),
     result:message.result?studentAssistantReply({...message.result,...(withheld?{answer:message.content}:{})}):undefined};
  }
  const sources = readOnly ? message.result?.citations ?? [] : [];
