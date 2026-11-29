@@ -247,3 +247,13 @@ test('grade-history graph keeps successful sources when another branch fails',as
  assert.match(reply.answer,/couldn’t load your saved Moodle grades/);
  assert.match(reply.answer,/Final exam · 91/);
 });
+
+test('assignment discovery retains saved open items while checking independent Moodle entries',async()=>{
+ const reply=await dispatchCampusReads({question:'check my assignments',account,deadline:deadline()},{
+  readTracker:async()=>({rows:[{status:'open',title:'Tracker assignment'}]}),
+  readMoodle:async()=>({enabled:true,assignments:[{title:'Moodle assignment',status:'unknown'}],
+   assignmentCoverage:{coursesChecked:1,byStatus:{unknown:1}}}),
+ });
+ assert.match(reply.answer,/Tracker assignment/);
+ assert.match(reply.answer,/Moodle assignment · Submission status unknown/);
+});

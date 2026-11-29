@@ -93,3 +93,25 @@ test('named Moodle material survives a records follow-up and searches other owne
  assert.equal(reply?.citations[0].url,url);
  assert.match(reply?.answer??'',/Bouncing Ball.*Mobile App Design/);
 });
+
+test('a delegated lookup follows a retrieved page and preserves its lead when verification fails',async()=>{
+ const {addLookupLeads}=await import('../../server/applicationApiAgent.js');
+ const source={id:'directory',title:'Registrar contact',url:'/school-sites/aca.stu.edu.tw/contact/',content:'Saved contact information.'};
+ const seen:string[]=[];
+ let leads:any[]=[];
+ const steps=[decision('search_website'),decision('delegate'),decision('delegate')];
+ const reply=await answerWithApplicationApis({...base,account:null,question:'Where do I contact the registrar?',deadline:Date.now()+60000,
+  onPartial:found=>{leads=found;}},{
+  ...deps,unified:true,maxSteps:4,
+  decide:async()=>steps.shift(),
+  siteSearch:async()=>({results:[source],strategy:'lexical'}),
+  siteRead:async(id:string)=>{seen.push(id);return source;},
+  compose:async()=>({status:'answered',answer:'Unsupported statement.'}),
+  verify:async()=>({ok:false}),
+ });
+ assert.equal(reply,null);
+ assert.deepEqual(seen,[source.id]);
+ const partial=addLookupLeads({status:'handoff',answer:'I couldn’t confirm the contact details.',citations:[]},leads);
+ assert.match(partial.answer,/Registrar contact/);
+ assert.doesNotMatch(partial.answer,/Unsupported statement/);
+});

@@ -1,6 +1,6 @@
 import {Annotation,END,START,StateGraph} from '@langchain/langgraph';
 import {planCampusSequence} from './campusSequencePlan.js';
-import {answerWithApplicationApis} from './applicationApiAgent.js';
+import {addLookupLeads,answerWithApplicationApis} from './applicationApiAgent.js';
 import {verificationModelCall} from './answerVerificationModel.js';
 import {answerWeeklyChecklist,isWeeklyChecklist} from './assistantWeeklyChecklist.js';
 import {loadOwnAcademicGrades,loadOwnOpenAssignments,loadOwnReleasedAssessments} from './affairsWorkspace.js';
@@ -106,12 +106,17 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
       if(typeof result?.answer!=='string'||!result.answer.trim())return null;
       return {answer:result.answer,state:'used earlier task results',citations:previous.flatMap(row=>row.citations??[])};
     }
-    if(task.kind==='public'||task.kind==='account'){
+    const discover=async()=>{
+      let leads=[];
       const result=await readWithAgent({account:task.kind==='account'?account:null,question:task.question,
         history:task.kind==='account'?[...history,...previous.map(row=>({role:'assistant',content:row.answer}))]:[],
-        route:task.kind==='account'?route:'/',deadline:until},{unified:true,maxSteps:4,readOnly:true});
-      return result&&{...result,state:result.status==='answered'?'checked relevant sources':'lookup incomplete',unavailable:result.status!=='answered'};
-    }
+        route:task.kind==='account'?route:'/',deadline:until,onPartial:links=>{leads=links;}},
+        {unified:true,maxSteps:8,readOnly:true});
+      if(result)return {...result,state:result.status==='answered'?'checked relevant sources':'lookup incomplete',unavailable:result.status!=='answered'};
+      return leads.length?{...addLookupLeads({status:'handoff',answer:'I couldn’t verify a full answer.',citations:[]},leads),
+        state:'related pages found; answer unverified',unavailable:true}:null;
+    };
+    if(task.kind==='public'||task.kind==='account')return discover();
     if(task.kind==='priorities'){
       const result=await checklist(account,'What needs my attention this week?',{deadline:until});
       return {...result,state:result.status==='answered'?'checked available weekly records':'weekly records unavailable',
@@ -131,14 +136,14 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     }
     if(task.kind==='news'){
       const result=await news(task.question);
-      return result&&{...result,state:result.grounding?.capturedOn?'dated snapshot':'checked listing'};
+      return result?.status!=='handoff'&&result?{...result,state:result.grounding?.capturedOn?'dated snapshot':'checked listing'}:await discover()??result;
     }
     if(task.kind==='wifi'){
       const windows=/\bwindows\b/i.test(task.question);
       const result=publicWirelessFollowUp(windows?'I am using Windows':'Give me the instructions',[
         {role:'user',content:task.question},
       ]);
-      return result&&{...result,state:'saved guide; device settings may need confirmation'};
+      return result?{...result,state:'saved guide; device settings may need confirmation'}:discover();
     }
     if(task.kind==='grades'){
       const collect=async (label,callback)=>{
@@ -198,24 +203,27 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     }
     const courseId=task.courseOnly?/^\/dtm\/course\/import-(\d{1,12})(?:[/?#]|$)/.exec(route)?.[1]:null;
     if(task.courseOnly&&!courseId)return {answer:'Open the imported Moodle course you want to check, or name the course.',state:'course needed',unavailable:true,citations:[]};
-    let tracker;
-    try{if(!task.moodleOnly&&!courseId)tracker=await readTracker(account,{deadline:Math.min(until,Date.now()+4500)});}catch{/* Try the independent Moodle source. */}
-    const tracked=tracker?.rows?.filter(row=>row.status==='open'&&row.source_mode!=='sample')??[];
-    if(tracked.length)return {answer:tracked.slice(0,8).map(row=>`- ${escape(row.title)}${row.due_at?' · '+escape(row.due_at):''}`).join('\n')+
-      `\n\nShowing ${Math.min(tracked.length,8)} open items from the saved assignment tracker${tracker.partial?' (partial read)':''}. [Open the tracker](/dtm/assignments).`,
-      state:'open tracker items',citations:[citation('Assignment tracker','/dtm/assignments')]};
-    const result=await readMoodle(account,{view:'assignments',...(courseId?{course_id:courseId}:task.earlier?{period:'earlier'}:{})});
+    const [tracker,result]=await Promise.all([
+      !task.moodleOnly&&!courseId?readTracker(account,{deadline:Math.min(until,Date.now()+4500)}).catch(()=>null):null,
+      readMoodle(account,{view:'assignments',...(courseId?{course_id:courseId}:task.earlier?{period:'earlier'}:{})}).catch(()=>null),
+    ]);
+    const tracked=tracker?.rows?.filter(row=>row.status==='open'&&
+      !['sample','demo','local_demo'].includes(row.source_mode))??[];
+    const trackerUrl='/dtm/assignments';
+    const trackerAnswer=tracked.length?'**Assignment tracker**\n\n'+tracked.slice(0,8).map(row=>
+      `- ${escape(row.title)}${row.due_at?' · '+escape(row.due_at):''}`).join('\n')+
+      `\n\nShowing ${Math.min(tracked.length,8)} open items${tracker.partial?' (partial read)':''}. [Open the tracker](${trackerUrl}).\n\n`:'';
+    const trackerSources=tracked.length?[citation('Assignment tracker',trackerUrl)]:[];
     if(!result?.enabled||!result.assignmentCoverage)return {
-      answer:`${tracker?'The saved tracker returned no open items.':task.moodleOnly||courseId?'':'I couldn’t check the saved tracker.'} The imported Moodle assignment view was unavailable. [Open your assignments](/dtm/assignments).`,
-      state:'imported view unavailable',citations:[],unavailable:true};
-
+      answer:trackerAnswer+`${tracker&&!tracked.length?'The saved tracker returned no open items. ':!tracker&&!task.moodleOnly&&!courseId?'I couldn’t check the saved tracker. ':''}The imported Moodle assignment view was unavailable. [Open your assignments](${trackerUrl}).`,
+      state:'imported view unavailable',citations:trackerSources,unavailable:!tracked.length};
     const rows=task.earlier?(result.assignments??[]):[...(result.assignments??[])].sort((a,b)=>String(b.capturedAt??'').localeCompare(String(a.capturedAt??'')));
     const labels={not_submitted:'Not submitted at capture',draft:'Draft at capture',submitted:'Submitted at capture',unknown:'Submission status unknown'};
     const link=row=>/^\/dtm\/course\/import-\d+\?source=[\w%.-]+$/.test(row.url??'')?`[${escape(row.title)}](${row.url})`:escape(row.title);
-    return {answer:(rows.length?rows.slice(0,8).map(row=>`- ${link(row)}${task.earlier&&row.term?' · '+escape(row.term):''} · ${labels[row.status]??labels.unknown}${row.dueText?' · Due '+escape(row.dueText):''}`).join('\n'):
+    return {answer:trackerAnswer+(rows.length?rows.slice(0,8).map(row=>`- ${link(row)}${task.earlier&&row.term?' · '+escape(row.term):''} · ${labels[row.status]??labels.unknown}${row.dueText?' · Due '+escape(row.dueText):''}`).join('\n'):
       (task.earlier?'No earlier assignment listings were found in your imported Moodle courses.':'The imported Moodle view returned no assignment listings.'))+
       `\n\nChecked ${result.assignmentCoverage.coursesChecked} imported courses. ${result.assignmentCoverage.byStatus.unknown} listings have unknown submission status. Showing up to eight listings from this saved view; this does not establish the latest live deadlines. [Open Moodle](/dtm).`,
-      state:rows.length?'saved Moodle listings':'empty imported view',citations:[citation('Imported Moodle', '/dtm')]};
+      state:rows.length?'saved Moodle listings':'empty imported view',citations:[...trackerSources,citation('Imported Moodle', '/dtm')],unavailable:!rows.length&&!tracked.length};
   };
   const jobs=[];
   for(const [index,task] of tasks.entries()){

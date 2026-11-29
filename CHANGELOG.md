@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Continue incomplete assistant lookups through alternate read-only paths and retain useful source links (#160).
+
 - Use a LangGraph fallback to gather Moodle totals and released assessments in parallel when grade history needs additional sources (#159).
 
 - Fall back to owned Moodle course scores when the general grade lookup cannot find transcript grades (#159).
