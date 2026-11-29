@@ -82,11 +82,11 @@ const gradeHistoryGraph=new StateGraph(GradeEvidence)
 const hasScore=value=>Boolean(String(value??'').trim())&&!/^[-–—]+$/.test(String(value).trim());
 const realRecord=row=>!['sample','demo','local_demo'].includes(row.sourceMode);
 
-const retryLookup=/^(?:(?:can|could|would) you )?(?:please )?(?:try(?: searching| looking| checking)? again|(?:search|look|check)(?: for it)? again|retry(?: the (?:search|lookup))?)(?: please)?$/i;
+const retryLookup=/^(?:(?:can|could|would) you )?(?:please )?(?:try(?: searching| looking| checking)? again|(?:search|look|check)(?: for it)? again|retry(?: the (?:search|lookup))?)(?:[,. ]+(?:please|you know what i mean|if you know what i mean|same question|same thing))*$/i;
 
 function previousLookupQuestion(question,history){
  if(!retryLookup.test(trim(question)))return null;
- const userTurns=history.filter(turn=>turn.role==='user'&&typeof turn.content==='string');
+ const userTurns=history.filter(turn=>turn.role==='user'&&typeof turn.content==='string'&&!turn.content.startsWith('Historical conversation memory only,'));
  return userTurns.findLast(turn=>!retryLookup.test(trim(turn.content)))?.content??null;
 }
 
@@ -103,7 +103,9 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
     (/\btranscript\b/i.test(question)||/^\/(?:dtm\/(?:course|grades)(?:[/?#]|$)|school-affairs\/services\/13-1(?:[/?#]|$))/.test(route)))return null;
   const wireless=!shortcut&&publicWirelessFollowUp(question,history);
   if(wireless)return wireless;
-  const tasks=previousRun?.tasks??shortcut??(allowPlanning?await plan(question,deadline):null);
+  const planned=previousRun?.tasks??shortcut??(allowPlanning?await plan(question,deadline):null);
+  const tasks=planned?.map(task=>task.kind==='account'&&grades.test(trim(task.question??''))
+    ?{...task,kind:'grades'}:task);
   if(!tasks)return null;
   const until=Math.min(deadline,Date.now()+(shortcut?26000:55000));
   const privateTask=task=>['grades','assignments','priorities','account'].includes(task.kind);

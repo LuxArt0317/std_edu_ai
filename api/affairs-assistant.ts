@@ -359,6 +359,7 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
     if(!memory){response.status(503).json({error:'Account memory is not configured or is temporarily unavailable.'});return;}
     try{const clear=/clear$/i.test(question.trim());if(clear)await memory.clear();response.status(200).json({status:'answered',answer:clear?'I cleared your saved account memory. Existing conversations are unchanged.':`Your account has ${memory.count} historical answer snapshots. Use /memory clear to delete them.`,citations:[],suggestedQuestions:[]});}catch{response.status(503).json({error:'Memory deletion could not be confirmed. Please try again.'});}return;
   }
+  const conversationHistory=history;
   if(memory)history=memory.context(question,history);
   const stream=createAssistantStream(input?.stream===true,response);
   const evidenceKey=hasProbe?null:turnEvidenceKey(value(request.headers['x-stu-conversation-id']),'account:'+account.user.id);
@@ -373,7 +374,7 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
     return;
   }
   if(!hasProbe&&!(Array.isArray(input?.images)&&input.images.length)){
-    const routed=await dispatchCampusReads({question,history,account,route,deadline,evidenceKey,
+    const routed=await dispatchCampusReads({question,history:conversationHistory,account,route,deadline,evidenceKey,
       allowPlanning:process.env.ASSISTANT_DISCOVERY_ENABLED==='true',
       onProgress:step=>stream.progress(step.kind,step.label,step.detail,step.status)});
     if(routed){stream.send(200,routed);return;}

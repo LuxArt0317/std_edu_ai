@@ -265,7 +265,7 @@ test('retry resumes the original mixed request and reruns only its incomplete br
  const deps={
   plan:async(q:string)=>{calls.plan++;assert.equal(q,original);return [
    {kind:'web',question:'Donald Trump latest actions',dependsOn:[]},
-   {kind:'grades',question:'my grades overtime',dependsOn:[]},
+   {kind:'account',question:'my grades overtime',dependsOn:[]},
    {kind:'synthesize',question:'compare it with my grades overtime',dependsOn:[0,1]},
   ];},
   web:async()=>{calls.web++;return {result:{answer:'Sourced public update.',citations:[{title:'Public update',url:'https://example.test/update'}]}};},
@@ -277,7 +277,10 @@ test('retry resumes the original mixed request and reruns only its incomplete br
  const first=await dispatchCampusReads({...input,question:original},deps);
  assert.match(first.answer,/couldn’t compare/);
  const history=[{role:'user',content:original},{role:'assistant',content:first.answer}];
- const second=await dispatchCampusReads({...input,history,question:'can you try searching again'},deps);
+ const second=await dispatchCampusReads({...input,history:[
+  ...history,{role:'user',content:'can you try searching again'},
+  {role:'assistant',content:'What would you like me to search for again?'},
+ ],question:'can you try searching again you know what i mean'},deps);
  assert.deepEqual(calls,{plan:1,web:1,grades:2,compose:1});
  assert.match(second.answer,/Sourced public update/);
  assert.match(second.answer,/Database Design · 87/);

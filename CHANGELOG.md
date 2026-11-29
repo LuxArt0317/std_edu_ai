@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Resolve repeated retry wording against the original chat request, including “you know what I mean” (#161).
+
 - Resume mixed chatbot lookups on retry and reuse completed branches within the same conversation (#161).
 
 - Continue incomplete assistant lookups through alternate read-only paths and retain useful source links (#160).
