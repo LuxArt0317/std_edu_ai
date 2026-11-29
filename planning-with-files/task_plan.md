@@ -1648,3 +1648,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #161 follow-up: Replayed the longer retry wording and a prior failed retry. Broad grade-history clauses use the fallback graph even if planned as generic account reads.
 
 - #162: Added circular chat-history usage indicator with exact message and UTF-8 byte limits.
+
+- #161: Replayed the reported comparison retry with an empty transcript and usable Moodle totals. Confirmed the comparison receives those totals and the reused public evidence.

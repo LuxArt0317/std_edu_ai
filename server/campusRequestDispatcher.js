@@ -82,12 +82,28 @@ const gradeHistoryGraph=new StateGraph(GradeEvidence)
 const hasScore=value=>Boolean(String(value??'').trim())&&!/^[-–—]+$/.test(String(value).trim());
 const realRecord=row=>!['sample','demo','local_demo'].includes(row.sourceMode);
 
+const retryComparison=/^(?:please\s+)?(?:can you\s+)?(?:try\s+)?(?:check|search|look)\s+again\s+and\s+comp(?:o)?are\s+base(?:d)?\s+on\s+my\s+previous\s+pro(?:mpt|pmt)s?$/i;
 const retryLookup=/^(?:(?:can|could|would) you )?(?:please )?(?:try(?: searching| looking| checking)? again|(?:search|look|check)(?: for it)? again|retry(?: the (?:search|lookup))?)(?:[,. ]+(?:please|you know what i mean|if you know what i mean|same question|same thing))*$/i;
 
+const isRetry=question=>retryLookup.test(trim(question))||retryComparison.test(trim(question));
+
 function previousLookupQuestion(question,history){
- if(!retryLookup.test(trim(question)))return null;
+ if(!isRetry(question))return null;
  const userTurns=history.filter(turn=>turn.role==='user'&&typeof turn.content==='string'&&!turn.content.startsWith('Historical conversation memory only,'));
- return userTurns.findLast(turn=>!retryLookup.test(trim(turn.content)))?.content??null;
+ return userTurns.findLast(turn=>!isRetry(turn.content))?.content??null;
+}
+
+// Recognize a named public subject followed by an explicit personal grade comparison.
+const publicGradeComparison=/^(?:do you know about|tell me about) ([\p{L}][\p{L} ’'-]{1,79}),\s*(?:(?:i(?:['’]?m| am) thinking (?:he|she|they) might be affecting my grades)\s+)?(?:can you )?check (?:his|her|their) latest (actions|updates) and compare (?:it|them|that) with (my grades(?: over\s*time)?)$/iu;
+
+function gradeComparisonTasks(question){
+ const match=publicGradeComparison.exec(trim(question));
+ if(!match||/\b(?:my|our|student|private|account|password|grades?)\b/i.test(match[1]))return null;
+ return [
+  {kind:'web',question:`What are the latest public ${match[2]} involving ${match[1]}?`},
+  {kind:'grades',question:match[3]},
+  {kind:'synthesize',question,dependsOn:[0,1]},
+ ];
 }
 
 export async function dispatchCampusReads({question,history=[],account=null,route='/',deadline,evidenceKey=null,allowPlanning=true,onProgress=()=>{}}, {
@@ -97,7 +113,7 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
   question=retriedQuestion??question;
   const previousRun=retriedQuestion?previousCampusRun(evidenceKey,question,route):null;
   const earlier=/^(?:(?:how|hwo|what) about (?:my |the )?|show (?:me )?(?:my |the )?)?(?:older|earlier|past|previous) (?:moodle |dtm )?assignments$/i.test(trim(question));
-  const shortcut=earlier?[{kind:'assignments',moodleOnly:true,earlier:true}]:campusReadTasks(question);
+  const shortcut=earlier?[{kind:'assignments',moodleOnly:true,earlier:true}]:campusReadTasks(question)??gradeComparisonTasks(question);
   // Keep explicit transcript and Moodle page queries with their existing scoped handlers.
   if(shortcut?.length===1&&shortcut[0].kind==='grades'&&
     (/\btranscript\b/i.test(question)||/^\/(?:dtm\/(?:course|grades)(?:[/?#]|$)|school-affairs\/services\/13-1(?:[/?#]|$))/.test(route)))return null;
@@ -107,7 +123,7 @@ export async function dispatchCampusReads({question,history=[],account=null,rout
   const tasks=planned?.map(task=>task.kind==='account'&&grades.test(trim(task.question??''))
     ?{...task,kind:'grades'}:task);
   if(!tasks)return null;
-  const until=Math.min(deadline,Date.now()+(shortcut?26000:55000));
+  const until=Math.min(deadline,Date.now()+(shortcut?.length===1?26000:55000));
   const privateTask=task=>['grades','assignments','priorities','account'].includes(task.kind);
   const run=async (task,previous)=>{
     if(privateTask(task)&&!account)

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Keep public comparisons on the same grade lookup as standalone questions, including retry follow-ups (#161).
+
 - Show a circular conversation context meter in the Campus Assistant composer (#162).
 
 - Resolve repeated retry wording against the original chat request, including “you know what I mean” (#161).

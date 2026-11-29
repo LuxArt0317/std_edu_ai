@@ -184,7 +184,7 @@ test('public-figure and grade history comparison resolves the public name and re
  const result=await dispatchCampusReads({question,account:{user:{id:'owner'}} as any,deadline:deadline()},{
   plan:async()=>tasks,
   web:async(query:string)=>{
-   assert.equal(query,'donald trump: check his latest actions');
+   assert.equal(query,'What are the latest public actions involving donald trump?');
    return {result:null,attempted:true,discoveredSources:[{title:'Public update',url:'https://example.com/update'}]};
   },
   readGrades:async(account:any,view:string)=>{
@@ -259,19 +259,20 @@ test('assignment discovery retains saved open items while checking independent M
 
 test('retry resumes the original mixed request and reruns only its incomplete branches',async()=>{
  const original='do you know about donald trump, im thinking he might be affecting my grades can you check his latest actions and compare it with my grades overtime';
- const calls={plan:0,web:0,grades:0,compose:0};
- const input={account,route:'/campus-assistant',evidenceKey:'fixture-original-retry',deadline:deadline()};
+ const calls={web:0,grades:0,moodle:0,compose:0};
+ const input={account,route:'/campus-assistant',evidenceKey:'fixture-original-retry',deadline:deadline(),allowPlanning:false};
  const deps={
-  plan:async(q:string)=>{calls.plan++;assert.equal(q,original);return [
-   {kind:'web',question:'Donald Trump latest actions',dependsOn:[]},
-   {kind:'account',question:'my grades overtime',dependsOn:[]},
-   {kind:'synthesize',question:'compare it with my grades overtime',dependsOn:[0,1]},
-  ];},
   web:async()=>{calls.web++;return {result:{answer:'Sourced public update.',citations:[{title:'Public update',url:'https://example.test/update'}]}};},
-  readGrades:async()=>{calls.grades++;return {academicGrades:{records:calls.grades===1?[]:[{recordKind:'transcript',courseTitle:'Database Design',gradeText:'87'}]}};},
-  readMoodle:async()=>({enabled:true,courses:[]}),
+  readGrades:async()=>{calls.grades++;return {academicGrades:{records:[]}};},
+  readMoodle:async()=>{calls.moodle++;return {enabled:true,courses:calls.moodle===1?[]:[
+   {id:'81787',title:'Database Design',term:'112學年度第2學期',gradeText:'166/200',percentageText:'83%'},
+  ]};},
   readAssessments:async()=>({complete:true,grades:[]}),
-  compose:async()=>{calls.compose++;return {answer:'The evidence does not establish a causal link.'};},
+  compose:async(_name:string,_schema:unknown,_instructions:string,input:{question:string;results:string[]})=>{
+   calls.compose++;assert.equal(input.question,original);
+   assert.match(input.results.join(' '),/Database Design.*166\/200/);
+   return {answer:'The evidence does not establish a causal link.'};
+  },
  };
  const first=await dispatchCampusReads({...input,question:original},deps);
  assert.match(first.answer,/couldn’t compare/);
@@ -279,10 +280,12 @@ test('retry resumes the original mixed request and reruns only its incomplete br
  const second=await dispatchCampusReads({...input,history:[
   ...history,{role:'user',content:'can you try searching again'},
   {role:'assistant',content:'What would you like me to search for again?'},
- ],question:'can you try searching again you know what i mean'},deps);
- assert.deepEqual(calls,{plan:1,web:1,grades:2,compose:1});
+  {role:'user',content:'can you try searching again you know what i mean'},
+  {role:'assistant',content:'No academic transcript rows.'},
+ ],question:'check again and compoare base on my previous propmts'},deps);
+ assert.deepEqual(calls,{web:1,grades:2,moodle:2,compose:1});
  assert.match(second.answer,/Sourced public update/);
- assert.match(second.answer,/Database Design · 87/);
+ assert.match(second.answer,/Database Design.*166\/200/);
  assert.match(second.answer,/does not establish a causal link/);
  assert.match(second.activity[0].detail,/Reused/);
  const guest=await dispatchCampusReads({...input,account:null,evidenceKey:'different-principal',history,question:'try again'},deps);
