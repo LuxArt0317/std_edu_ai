@@ -233,3 +233,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #191: Removed fixed Hosted chat quotas. Hosted uses OpenAI subagent defaults and a 280-second app budget within 300-second hosting configurations. The conversation migration passed a local PostgreSQL fixture. Production migration and rollout have not run.
 
 - #193: Browser favicon fix is ready for release verification. The existing PNG crest assets are used by the public mirror and the conventional ICO serves the same crest.
+
+- #195: GPT-6.1 Terra is the release candidate default for Campus Assistant Auto. Explicit model choices retain priority. Production rollout has not been verified.

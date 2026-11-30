@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Set Campus Assistant’s Hosted default to GPT-6.1 Terra and show it in the Auto model label (#195).
+
 - Restore the browser and touch icons on mirrored campus pages and serve a real favicon at the standard browser URL (#193).
 
 - Remove fixed Hosted chat tool, rate, prompt, attachment-count, queue, and history-count limits and give turns the available hosting window (#191).

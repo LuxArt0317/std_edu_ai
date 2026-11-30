@@ -42,6 +42,7 @@ test('only a verified School Affairs session can start Hosted Agents with recent
     assert.equal(String(input),'https://api.openai.com/v1/agents/sessions');
     calls++;
     const payload=JSON.parse(String(init?.body));
+    assert.equal(payload.agent.model,'gpt-6.1-terra');
     const providerText=typeof payload.input==='string'?payload.input:payload.input[0].content[0].text;
     assert.deepEqual(JSON.parse(providerText),{question,conversation:[{role:'user',content:'Earlier question'}],currentPage:'/dtm'});
     if(calls===3){
@@ -61,6 +62,7 @@ test('only a verified School Affairs session can start Hosted Agents with recent
   assert.equal(calls,0);
   const accepted=await invoke(affairsAssistant,{},'Bearer '+fixtureToken);
   assert.equal(accepted.status,200);
+  assert.equal(accepted.headers.get('x-stu-assistant-model'),'gpt-6.1-terra');
   assert.equal((accepted.body as {answer:string}).answer,'I can help you find campus information.');
   assert.equal(calls,1);
   const legacy=await invoke(researchAssistant,{},'Bearer '+fixtureToken);
@@ -106,4 +108,20 @@ test('Hosted processes more than 40 distinct tool calls in one batch',async()=>{
   const result=await runHostedCampusAgent('Check my school records.',{apiKey:'fixture-only',account:{user:{id:'fixture-student'},url:accountOrigin,key:'fixture',token:fixtureToken},fetchSession});
   assert.equal(result.status,'answered');
   assert.equal(submitted,calls.length);
+});
+
+test('the campus model catalog advertises the actual Hosted default',async t=>{
+  t.mock.method(globalThis,'fetch',async (input:RequestInfo|URL)=>{
+    assert.equal(String(input),'https://api.openai.com/v1/models');
+    return Response.json({data:[{id:'gpt-6.2-astra'},{id:'gpt-6.1-terra'}]});
+  });
+  let options:unknown;
+  const response={
+    setHeader(){},
+    status(code:number){assert.equal(code,200);return response;},
+    json(body:unknown){options=body;},
+  };
+  await researchAssistant({method:'GET',query:{options:'1'}},response);
+  assert.equal((options as {defaultModel:string}).defaultModel,'gpt-6.1-terra');
+  assert.deepEqual((options as {models:string[]}).models,['gpt-6.2-astra','gpt-6.1-terra']);
 });
