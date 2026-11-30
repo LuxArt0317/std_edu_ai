@@ -78,3 +78,7 @@ The captured workshop details render the five source phases, the phase marked cu
 **My quizzes** and each imported course’s **Quizzes** page use the owner-scoped quiz projection. The list distinguishes a saved detail from an unlinked activity and shows explicit opening and closing times, attempt status and scores when captured. An explicitly saved completed attempt has its own review link and score. Availability conditions are signposted without quoting source identity restrictions.
 
 Migration `20261130180000_moodle_library_quiz_review_summary.sql` exposes only the saved summary alongside the quiz index tables. The owner reads questions, responses and feedback from the dedicated review route. Imported detail controls follow the selected Traditional Chinese or English interface. Saved material text, statuses and scores remain as captured.
+
+### Original files linked from Drive
+
+Migration `20261201100000_moodle_drive_pdfs.sql` adds exact, query-free Google Drive PDF preview URLs to the private asset index. The import utility accepts the downloader's existing file after checking its file type, the matching link in the stored course page and the explicitly configured owner email. The owner uses the existing **Save file** control on the Moodle activity. Every activity that points to the same exact URL within the course uses the same stored file. Migration `20261201110000_moodle_drive_csv.sql` also permits UTF-8 CSV datasets using the same owner checks.
