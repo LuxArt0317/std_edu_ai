@@ -1,5 +1,6 @@
 import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover';
-import {assistantContextUsage,ASSISTANT_CONTEXT_MESSAGES,ASSISTANT_CONTEXT_BYTES} from '../../services/assistantContext.js';
+import {prepareHostedChatImage} from '../../services/hostedChatImage';
+import {hostedByteLength,hostedHistory,hostedImageFieldLength,hostedInputBytes} from '../../services/hostedChatLimits.js';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from "@/components/ui/dropdown-menu";
 import {enqueueAssistantTurn,meaningfulAssistantUpdate,type QueuedAssistantTurn} from '../../services/assistantTurnControl';
 import {signOutAffairs} from './affairs/authClient';
@@ -201,12 +202,19 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     setError("");
     const next = [...images];
     for (const file of Array.from(files)) {
-      if (next.length >= 2) { setError("Attach up to two images per message."); break; }
-      if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 750_000 || file.size < 32) {
-        setError("Use PNG, JPEG or WebP images up to 750 KB each."); continue;
+      if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size < 32) {
+        setError("Use PNG, JPEG or WebP images."); continue;
       }
       try {
-        const dataUrl = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Image could not be read"));reader.readAsDataURL(file);});
+        const dataUrl = await prepareHostedChatImage(file);
+        if(dataUrl.length>hostedImageFieldLength){
+          setError("This image exceeds the OpenAI image field size. Use a smaller copy.");
+          continue;
+        }
+        if(hostedByteLength([...next,{dataUrl}])>hostedInputBytes){
+          setError("These attachments exceed the request size. Send them in separate messages.");
+          break;
+        }
         next.push({name:file.name.slice(0,120),dataUrl});
       } catch { setError("That image could not be read. Please try another file."); }
     }
@@ -285,7 +293,9 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     }
   }
   if (!scope) return null;
-  const contextUsage=assistantContextUsage(messages.filter(message=>message.phase!=='working'));
+  const contextMessages=hostedHistory(messages.filter(message=>message.phase!=='working'));
+  const contextBytes=hostedByteLength(contextMessages);
+  const contextUsage={messages:contextMessages.length,bytes:contextBytes,percent:Math.round(100*contextBytes/hostedInputBytes)};
   const contextLabel=english?'Conversation context':'對話上下文';
   return (
     <Sheet open={open} onOpenChange={(next) => {
@@ -451,7 +461,6 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
             aria-activedescendant={commands.activeCommandId}
             aria-autocomplete="list"
             value={query}
-            maxLength={2000}
             className="min-w-0 text-base sm:text-sm"
             rows={2}
             disabled={!sessions.active || sessions.loadingChat}
@@ -485,12 +494,12 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
                 <p className="font-medium">{contextLabel} · {contextUsage.percent}%</p>
                 <p className="text-muted-foreground">
                   {english
-                    ? `${contextUsage.messages} of ${ASSISTANT_CONTEXT_MESSAGES} messages · ${(contextUsage.bytes/1000).toFixed(1)} of ${ASSISTANT_CONTEXT_BYTES/1000} kB`
-                    : `${contextUsage.messages} / ${ASSISTANT_CONTEXT_MESSAGES} 則訊息 · ${(contextUsage.bytes/1000).toFixed(1)} / ${ASSISTANT_CONTEXT_BYTES/1000} kB`}
+                    ? `${contextUsage.messages} messages · ${(contextUsage.bytes/1000).toFixed(1)} of ${hostedInputBytes/1000} kB`
+                    : `${contextUsage.messages} 則訊息 · ${(contextUsage.bytes/1000).toFixed(1)} / ${hostedInputBytes/1000} kB`}
                 </p>
                 <p className="text-xs text-muted-foreground">{english
-                  ? 'Shows the fuller of the two chat-history limits. Model instructions, attachments, and tool results are outside this meter.'
-                  : '顯示較接近上限的對話紀錄用量。模型指令、附件和工具結果不計入。'}</p>
+                  ? 'Shows the recent chat history size. Instructions and attachments also use space in each request.'
+                  : '顯示最近對話紀錄的大小。模型指令與附件亦占用請求空間。'}</p>
               </PopoverContent>
             </Popover>
           </div>

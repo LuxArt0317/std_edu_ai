@@ -1,3 +1,4 @@
+import {hostedConversationBytes} from './hostedChatLimits.js';
 /** Shared browser/server limits for observable operations, never private reasoning. */
 export const MAX_ASSISTANT_ACTIVITY = 64;
 export const MAX_ASSISTANT_RECORD_COLUMNS = 8;
@@ -171,9 +172,13 @@ export function reconcileAssistantActivity(current = [], finalSnapshot = [], {bu
 
 /** Input must already have passed the caller's field allowlist. Retain complete
  * recent turns and budget UTF-8 bytes, not JavaScript character count. */
-export function boundedConversationMessages(messages, {budget = ASSISTANT_CONVERSATION_BYTES} = {}) {
-  if (!Number.isInteger(budget) || budget < 1000 || budget > ASSISTANT_CONVERSATION_BYTES) throw new RangeError('Invalid conversation byte budget.');
+export function boundedConversationMessages(messages, {budget = ASSISTANT_CONVERSATION_BYTES, preserveAll = false} = {}) {
+  if (!Number.isInteger(budget) || budget < 1000 || budget > hostedConversationBytes) throw new RangeError('Invalid conversation byte budget.');
   if (!Array.isArray(messages)) return [];
+  if (preserveAll) {
+    if(storedBytes(messages)>budget)throw new RangeError('The conversation exceeds its saved request size.');
+    return messages;
+  }
   const result = [...messages];
   while ((storedBytes(result) > budget || result.length > 24) && result.length > 1) {
     const nextUser = result.findIndex((message, index) => index > 0 && message?.role === 'user');

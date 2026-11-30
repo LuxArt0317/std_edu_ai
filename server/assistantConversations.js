@@ -1,3 +1,4 @@
+import {hostedConversationBytes} from '../src/services/hostedChatLimits.js';
 import {AffairsWorkspaceError,verifyAffairsToken} from './affairsWorkspace.js';
 import {sanitizeStoredConversation} from './assistantConversationData.js';
 import {boundedAssistantText} from '../src/services/assistantActivityBudget.js';
@@ -15,7 +16,7 @@ export default async function handler(req,res){
     const headers={apikey:account.key,Authorization:`Bearer ${account.token}`,'Content-Type':'application/json'};
     let path,content;
     if(req.method==='POST'){
-      if(!id || typeof body.title!=='string' || body.title.trim().length<1 || body.title.length>100 || !Number.isInteger(body.version) || Number(body.version)<0 || !Array.isArray(body.messages) || Buffer.byteLength(JSON.stringify(body),'utf8')>190000)
+      if(!id || typeof body.title!=='string' || body.title.trim().length<1 || body.title.length>100 || !Number.isInteger(body.version) || Number(body.version)<0 || !Array.isArray(body.messages) || Buffer.byteLength(JSON.stringify(body),'utf8')>hostedConversationBytes+4096)
         throw new AffairsWorkspaceError('Invalid conversation.',400);
       const title=boundedAssistantText(body.title,100);
       if(!title.trim())throw new AffairsWorkspaceError('Invalid conversation.',400);

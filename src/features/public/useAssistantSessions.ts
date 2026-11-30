@@ -1,21 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {requestAssistantConversationUpdate} from '../../services/assistantConversationUpdate';
-import {readAssistantConversation,saveAssistantConversation,sanitizeAssistantMessages,MAX_CONVERSATION_MESSAGES,type AssistantMessage} from '../../services/assistantConversation';
+import {readAssistantConversation,saveAssistantConversation,sanitizeAssistantMessages,type AssistantMessage} from '../../services/assistantConversation';
 import {boundedAssistantText} from '../../services/assistantActivityBudget.js';
 import {conversationRequest,newAssistantSession,readAssistantSessions,remoteSession,saveAssistantSessions,type AssistantSession,type SessionIndex,type SessionCacheResult} from '../../services/assistantSessions';
 
 type SaveFailure={serialized:string;messages:AssistantMessage[];title:string;error:string};
-
-function recentCompleteTurns(messages:AssistantMessage[]) {
-  let start=0;
-  while(messages.length-start>MAX_CONVERSATION_MESSAGES){
-    const nextUser=messages.findIndex((message,index)=>index>start&&message.role==='user');
-    if(nextUser<0)break; // Keep an oversized live turn intact; persistence reports its limit.
-    start=nextUser;
-  }
-  // Live action payloads and image bytes remain available until explicitly used.
-  return messages.slice(start);
-}
 
 export function useAssistantSessions(scope:string|null){
   const [state,setState]=useState<{scope:string|null;activeId:string;chats:AssistantSession[];remote:SessionIndex[]}>({scope:null,activeId:'',chats:[],remote:[]});
@@ -108,7 +97,7 @@ export function useAssistantSessions(scope:string|null){
       if(previous.scope!==scope)return previous;
       return {...previous,chats:previous.chats.map(chat=>{
         if(chat.id!==previous.activeId)return chat;
-        const messages=recentCompleteTurns(typeof update==='function'?update(chat.messages):update);
+        const messages=typeof update==='function'?update(chat.messages):update;
         return {...chat,messages,title:chat.messages.some(message=>message.role==='user')?chat.title:boundedAssistantText(messages.find(item=>item.role==='user')?.content,80)||chat.title,updatedAt:new Date().toISOString()};
       })};
     });

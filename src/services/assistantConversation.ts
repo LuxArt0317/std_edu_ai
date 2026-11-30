@@ -1,3 +1,4 @@
+import {hostedConversationBytes} from './hostedChatLimits.js';
 import type { AssistantProgress, AssistantResponse } from './researchAssistant';
 import {sanitizeAssistantPreferences} from './assistantPreferences.js';
 import {MAX_ASSISTANT_RECORD_COLUMNS,boundedAssistantActivity,boundedAssistantText,boundedConversationMessages,reconcileAssistantActivity} from './assistantActivityBudget.js';
@@ -16,7 +17,6 @@ export type AssistantMessage = {
   images?: Array<{name:string;dataUrl?:string}>;
 };
 
-export const MAX_CONVERSATION_MESSAGES = 24;
 const key = 'stu-campus-assistant-conversation-v1';
 const answerStatuses = new Set(['answered','clarification','abstained','handoff']);
 
@@ -49,7 +49,7 @@ function cleanResult(value: unknown): AssistantResponse | undefined {
     return [{chunkId:boundedAssistantText(String(citation.chunkId||citation.url),200),claim:boundedAssistantText(String(citation.claim||''),300),title:boundedAssistantText(citation.title,200),sourceName:boundedAssistantText(String(citation.sourceName||''),160),url:boundedAssistantText(citation.url,2000),locator:boundedAssistantText(citation.locator,500)||null,effectiveAt:boundedAssistantText(citation.effectiveAt,50)||null,reviewedAt:boundedAssistantText(citation.reviewedAt,50)||null}];
   }) : [];
   return {
-    answer:boundedAssistantText(result.answer,8000),status:result.status as AssistantResponse['status'],citations,
+    answer:boundedAssistantText(result.answer,hostedConversationBytes),status:result.status as AssistantResponse['status'],citations,
     ...(Array.isArray(result.views)?{views:result.views.slice(0,3).flatMap(raw=>{
       if(!raw||typeof raw!=='object')return [];
       const view=raw as Record<string,unknown>;
@@ -75,17 +75,17 @@ function cleanMessage(value: unknown, interrupted = false): AssistantMessage | n
   const activity = interrupted && message.phase === 'working' ? finishAssistantActivity(observed,true) : observed;
   return {
     id:boundedAssistantText(message.id,100),role,
-    content:interrupted && message.phase==='working' && role==='assistant' ? 'This answer was interrupted by navigation or refresh. Please ask again.' : boundedAssistantText(message.content,8000),
+    content:interrupted && message.phase==='working' && role==='assistant' ? 'This answer was interrupted by navigation or refresh. Please ask again.' : boundedAssistantText(message.content,hostedConversationBytes),
     ...(role==='assistant'&&Array.isArray(message.updates)?{updates:message.updates.slice(-12).flatMap((row:unknown)=>{if(!row||typeof row!=='object')return [];const r=row as Record<string,unknown>;return typeof r.id==='string'&&typeof r.text==='string'?[{id:boundedAssistantText(r.id,100),text:boundedAssistantText(r.text,360)}]:[];})}:{}),
     ...(role==='assistant'&&typeof message.acknowledgment==='string'?{acknowledgment:boundedAssistantText(message.acknowledgment,240)}:{}),
     ...(role==='assistant'?{phase,activity,result:cleanResult(message.result),actionExpired:message.actionExpired===true || Boolean(message.result && typeof message.result==='object' && (message.result as Record<string,unknown>).proposedAction)}:{}),
-    ...(role==='user' && Array.isArray(message.images)?{images:message.images.slice(0,2).flatMap(value=>value&&typeof value==='object'&&typeof (value as {name?:unknown}).name==='string'?[{name:boundedAssistantText((value as {name:string}).name,120)}]:[])}:{}),
+    ...(role==='user' && Array.isArray(message.images)?{images:message.images.flatMap(value=>value&&typeof value==='object'&&typeof (value as {name?:unknown}).name==='string'?[{name:boundedAssistantText((value as {name:string}).name,120)}]:[])}:{}),
   };
 }
 
 /** Persistence excludes image bytes, provider tokens and executable actions. */
 export function sanitizeAssistantMessages(value: unknown, interrupted = false): AssistantMessage[] {
-  return Array.isArray(value)?boundedConversationMessages(value.map(item=>cleanMessage(item,interrupted)).filter((item):item is AssistantMessage=>Boolean(item))):[];
+  return Array.isArray(value)?boundedConversationMessages(value.map(item=>cleanMessage(item,interrupted)).filter((item):item is AssistantMessage=>Boolean(item)),{budget:hostedConversationBytes,preserveAll:true}):[];
 }
 
 export function readAssistantConversation(scope: string): AssistantMessage[] {

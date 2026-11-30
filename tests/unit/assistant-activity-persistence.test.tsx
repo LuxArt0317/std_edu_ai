@@ -43,15 +43,16 @@ test('the legitimate maximum correction length is preserved and execution payloa
   assert.equal(stored[1].content,answer);assert.equal(stored[1].result.answer,answer);
   assert.equal(stored[1].actionExpired,true);assert.doesNotMatch(JSON.stringify(stored),/PRIVATE|proposedAction|reasoning/);
 });
-test('Unicode conversations fit the database byte limit while retaining complete recent turns',()=>{
+test('Unicode conversations fit the database byte limit while retaining the complete conversation',()=>{
   const input=Array.from({length:24},(_,index)=>({id:String(index),role:index%2?'assistant':'user',content:'課'.repeat(7000),...(index%2?{activity:steps}: {})}));
   const client=sanitizeAssistantMessages(input),server=sanitizeStoredConversation(client);
-  assert.ok(Buffer.byteLength(JSON.stringify(server),'utf8')<=170000);
+  assert.ok(Buffer.byteLength(JSON.stringify(server),'utf8')>170000);
+  assert.equal(server.length,input.length);
   assert.equal(server[0].role,'user');assert.equal(server.at(-1)?.id,'23');assert.deepEqual(server.at(-1)?.activity,steps);
 });
-test('server and client use the same complete-turn count limit',()=>{
+test('server and client keep all turns above the old message count',()=>{
   const input=Array.from({length:25},(_,index)=>({id:String(index),role:index%2?'assistant':'user',content:'small'}));
-  assert.equal(sanitizeAssistantMessages(input)[0].id,'2');assert.equal(sanitizeStoredConversation(input)[0].id,'2');
+  assert.equal(sanitizeAssistantMessages(input).length,25);assert.equal(sanitizeStoredConversation(input).length,25);
   const observed=mergeAssistantActivity(steps,[{...steps[5],status:'running'}]);
   assert.equal(observed.length,40);assert.equal(observed[5].status,'running');
 });
@@ -60,12 +61,12 @@ test('long emoji answers remain valid for PostgreSQL through browser, server and
   const input=messages(),answer='x'.repeat(7999)+'🙂';
   input[1].content=answer;input[1].result!.answer=answer;
   for(const sanitized of [sanitizeAssistantMessages(input),sanitizeStoredConversation(input)]){
-    assert.equal(sanitized[1].content,'x'.repeat(7999));
-    assert.equal(sanitized[1].result!.answer,'x'.repeat(7999));
+    assert.equal(sanitized[1].content,answer);
+    assert.equal(sanitized[1].result!.answer,answer);
     assert.equal(/[\ud800-\udfff]/u.test(sanitized[1].content),false);
   }
   const restored=sanitizeAssistantMessages(JSON.parse(JSON.stringify(sanitizeStoredConversation(sanitizeAssistantMessages(input)))),true);
-  assert.equal(restored[1].content,'x'.repeat(7999));assert.equal(restored[1].result!.answer,'x'.repeat(7999));
+  assert.equal(restored[1].content,answer);assert.equal(restored[1].result!.answer,answer);
 });
 
 test('all persisted free-text fields remove database-invalid Unicode while dropping executable and image data',()=>{

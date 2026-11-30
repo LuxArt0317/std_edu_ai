@@ -2545,7 +2545,10 @@
     }
   ],
   "functions": {
+    "api/affairs-assistant.ts": {"maxDuration": 300},
+    "api/research-assistant.ts": {"maxDuration": 300},
     "api/affairs-data.ts": {
+      "maxDuration": 300,
       "includeFiles": "docs/question-answer/README.md"
     }
   }

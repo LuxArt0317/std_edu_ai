@@ -1661,3 +1661,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Use Hosted Agents for chat and attachments. Keep account memory controls on the authenticated account service.
 - [x] Verify guest denial, signed-in routing, TypeScript and live provider availability.
 - [ ] Verify the deployed browser flow before a production rollout.
+
+## [Issue #191] Remove fixed Hosted chat application limits
+
+- [x] Lift the tool-call, tool timeout, question rate, prompt length, attachment-count, queue and history-count caps.
+- [x] Keep API payload and hosting safeguards and verify long saved conversations with local PostgreSQL.
+- [ ] Apply the conversation migration on the deployment database and verify the production rollout.
