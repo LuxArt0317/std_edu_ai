@@ -103,7 +103,7 @@ test('Hosted processes more than 40 distinct tool calls in one batch',async()=>{
       {type:'agent.session.turn.completed'},
     ]));
   };
-  const result=await runHostedCampusAgent('Check my school records.',{apiKey:'fixture-only',account:{user:{id:'fixture-student'}},fetchSession});
+  const result=await runHostedCampusAgent('Check my school records.',{apiKey:'fixture-only',account:{user:{id:'fixture-student'},url:accountOrigin,key:'fixture',token:fixtureToken},fetchSession});
   assert.equal(result.status,'answered');
   assert.equal(submitted,calls.length);
 });
