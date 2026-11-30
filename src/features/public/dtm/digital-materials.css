@@ -266,3 +266,9 @@
 }
 
 .dtm-imported-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:1rem 0}.dtm-source-unavailable{color:#777}.dtm-imported-content .dtm-activity-link a{font-size:inherit}.dtm-imported-content table{min-width:640px}
+
+.dtm-imported-assignment { display: grid; gap: 1rem; overflow-wrap: anywhere; }
+.dtm-imported-assignment > section { border: 1px solid #d9e3e0; border-radius: .65rem; padding: .85rem 1rem; }
+.dtm-imported-assignment header > p { color: #52635d; margin: .25rem 0; }
+.dtm-imported-assignment h3, .dtm-imported-assignment caption { text-align: start; font-size: 1.1rem; font-weight: 650; margin: 0 0 .5rem; }
+.dtm-imported-assignment th[scope='row'] { text-align: start; width: 35%; min-width: 7rem; }
