@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
@@ -14,12 +15,15 @@ if (!/^\d{1,12}$/u.test(courseId ?? '') || !page || !source || !file || !isAbsol
 const pageKey = sourceKey(page);
 const sourceUrl = new URL(source);
 const driveFile = /^https:\/\/drive[.]google[.]com\/file\/d\/[A-Za-z0-9_-]{10,200}\/preview$/u.test(source) && sourceUrl.href === source;
+const slidesFile = /^https:\/\/docs[.]google[.]com\/presentation\/d\/[A-Za-z0-9_-]{10,200}\/edit$/u.test(source) && sourceUrl.href === source;
+const externalFile = driveFile || slidesFile;
 const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pathname.startsWith('/pluginfile.php/') &&
   !sourceUrl.username && !sourceUrl.password && !sourceUrl.hash && [...sourceUrl.searchParams.keys()].every(key => key === 'forcedownload');
-if (!moodleFile && !driveFile) throw Error('Unsupported Moodle file link.');
-if (driveFile && !ownerEmail) throw Error('Drive file imports require the expected cloud account email.');
-const filename = driveFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv)$/iu.test(filename))) {
+if (!moodleFile && !externalFile) throw Error('Unsupported Moodle file link.');
+if (externalFile && !ownerEmail) throw Error('External file imports require the expected cloud account email.');
+const filename = externalFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv)$/iu.test(filename)) ||
+    (slidesFile && !/\.pptx$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
 let owner;
@@ -47,6 +51,16 @@ if (driveFile && /[.]csv$/iu.test(filename)) {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (text.includes('\0') || !text.split(/\r?\n/u, 1)[0].includes(',')) {
     throw Error('The downloaded Drive file is not a UTF-8 comma-delimited dataset.');
+  }
+}
+if (slidesFile) {
+  if (!bytes.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'))) throw Error('The Slides export is not a PowerPoint package.');
+  const members = new Set(execFileSync('unzip', ['-Z1', file], {
+    encoding: 'utf8', timeout: 5000, maxBuffer: 1024 * 1024,
+  }).trimEnd().split('\n'));
+  if (!members.has('[Content_Types].xml') || !members.has('ppt/presentation.xml') ||
+      [...members].some(member => /vbaproject[.]bin$/iu.test(member))) {
+    throw Error('The Slides export is not a supported PowerPoint package.');
   }
 }
 const digest = data => createHash('sha256').update(data).digest('hex');

@@ -239,3 +239,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #138: Migration 20261201100000 is applied and recorded in production. All six Operating Systems activities link to the same private original PDF through the existing file control. Week 1 generated a signed-in download link. Storage bytes matched the source and guest requests were denied.
 
 - #138: Production now has 476 saved pages and 347 missing details among 694 listed activities. The ten Artificial Intelligence URL activities have saved pages. Seven original PDFs and the original 420-row CSV are in private production storage. One Streamlit activity preserves its source route; the external application content did not load. Migration 20261201110000 is applied.
+
+- #138: Production contains 489 saved pages. Of the existing 694 listed activities, 334 distinct URL destinations still lack details. All 13 Information Ethics URL activities now have saved text and 12 unique private downloads. Seven files are PowerPoint exports; five are original PDFs. Migration 20261201120000 is applied.

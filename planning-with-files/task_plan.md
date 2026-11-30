@@ -1689,3 +1689,10 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Import all ten listed Artificial Intelligence URL activities and verify their stored destinations.
 - [x] Add CSV support beside the existing Drive PDF handling; verify signed-in download and public denial.
 - [ ] Resolve the next missing course links and confirm the external interactive tool content if it becomes available.
+
+## [Issue #138] Preserve linked Information Ethics presentations and readings
+
+- [x] Verify all 13 course URL activities against the university source.
+- [x] Import the activity records, 12 distinct files and searchable text, including the scanned PDF.
+- [x] Apply the narrowly scoped PowerPoint asset migration and verify signed-in downloads, bytes and guest denial.
+- [ ] Verify the PowerPoint publisher Git release and continue the remaining source inventory.
