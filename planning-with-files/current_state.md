@@ -231,3 +231,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #189: Also verified a live Hosted response through the signed-in local browser and a separate signed-out browser origin with a sign-in link and no composer. The four HTTP routes returned 401 anonymously. Runtime packaging, TypeScript and both runtime lints passed.
 
 - #191: Removed fixed Hosted chat quotas. Hosted uses OpenAI subagent defaults and a 280-second app budget within 300-second hosting configurations. The conversation migration passed a local PostgreSQL fixture. Production migration and rollout have not run.
+
+- #193: Browser favicon fix is ready for release verification. The existing PNG crest assets are used by the public mirror and the conventional ICO serves the same crest.

@@ -138,3 +138,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #191: Verified 43 Hosted tool calls in a model fixture and 51 saved messages in PostgreSQL. The migration retains owner and version checks. Production-specific database plan could not run with the locally available environment because it lacks the database connection or service key.
 
 - #191: Read-only production dry run confirmed the client database and selected only migration 20261201090000. Verified the existing conversation check and protected save procedure match the migration prerequisites.
+
+- #193: Live homepage lacked icon declarations while the standard ICO URL served HTML. Added the existing crest links at mirror render time and a 32px ICO fallback. Verified 394 rendered pages, binary signatures and SPA rewrite exclusion.

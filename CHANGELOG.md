@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Restore the browser and touch icons on mirrored campus pages and serve a real favicon at the standard browser URL (#193).
+
 - Remove fixed Hosted chat tool, rate, prompt, attachment-count, queue, and history-count limits and give turns the available hosting window (#191).
 
 - Use Hosted OpenAI Agents as the only campus chat workflow and require School Affairs sign-in for chat and conversation updates (#189).

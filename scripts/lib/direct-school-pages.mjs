@@ -33,7 +33,14 @@ export function renderDirectSchoolPage(root, page) {
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i;
   if (!csp.test(output)) throw new Error(`Capture has no CSP: ${page.file}`);
   output = output.replace(csp, (_, policy) => `<meta http-equiv="Content-Security-Policy" content="${policy.replace("script-src 'none'", "script-src 'self'").replace("frame-src 'none'", "frame-src 'self'")}">`);
-  output = output.replace(/<\/head>/i, '<link rel="stylesheet" href="/direct-school.css"><script defer src="/direct-school-assistant.js"></script></head>');
+  const iconLinks = [];
+  if (!/<link\b[^>]*\brel=["'](?:shortcut )?icon["']/i.test(html)) {
+    iconLinks.push('<link rel="icon" type="image/png" sizes="150x150" href="/favicon.png">');
+  }
+  if (!/<link\b[^>]*\brel=["']apple-touch-icon["']/i.test(html)) {
+    iconLinks.push('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+  }
+  output = output.replace(/<\/head>/i, iconLinks.join('') + '<link rel="stylesheet" href="/direct-school.css"><script defer src="/direct-school-assistant.js"></script></head>');
   if (page.route === '/') {
     // Elementor's frozen animation and counters need their final static state.
     output = output.replace(/(<span class="elementor-counter-number"[^>]*data-to-value="(\d+)"[^>]*>)[^<]*(<\/span>)/g,

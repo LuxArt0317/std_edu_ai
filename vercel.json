@@ -2464,7 +2464,7 @@
       "destination": "/site-pages/a8f6d2508b5b69fcc682.html"
     },
     {
-      "source": "/:path((?!assets/|site-pages/|school-assets/|school-pages/|release[.]json$).*)",
+      "source": "/:path((?!assets/|site-pages/|school-assets/|school-pages/|favicon[.]ico$|release[.]json$).*)",
       "destination": "/app-shell.html"
     }
   ],
