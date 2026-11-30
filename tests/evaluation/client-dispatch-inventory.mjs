@@ -9,7 +9,8 @@ import {studentProfileQuestion,studentProfileScope} from '../../server/studentPr
 import {venueRequestPlan} from '../../server/venueRequestIntent.js';
 import {clubAttendanceSelection} from '../../server/clubAttendanceIntent.js';
 
-const dispatchPath='src/services/schoolAffairsAssistant.ts';
+// The historical Original dispatch is an offline regression fixture only.
+const dispatchPath='tests/evaluation/fixtures/original-school-affairs-client.ts.txt';
 const apiPath='api/affairs-data.ts';
 const root=new URL('../../',import.meta.url);
 const readSource=path=>readFile(new URL(path,root),'utf8');

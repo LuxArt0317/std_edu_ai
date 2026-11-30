@@ -11,7 +11,15 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/api/research-assistant', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'The registrar contact is in the school directory.', status: 'answered', citations: [], suggestedQuestions: [] }) }));
+    await page.route('**/api/affairs-assistant', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'The registrar contact is in the school directory.', status: 'answered', citations: [], suggestedQuestions: [] }) }));
+    const account={id:"00000000-0000-4000-8000-000000000301",email:"qa@example.invalid",aud:"authenticated",role:"authenticated",app_metadata:{provider:"google"},identities:[{provider:"google"}]};
+    await page.route('**/auth/v1/user',route=>route.fulfill({json:account}));
+    await page.route('**/api/affairs-conversations**',route=>route.fulfill({json:{conversations:[]}}));
+    await page.goto(origin+'/');
+    await page.evaluate(user=>localStorage.setItem("stu-school-affairs-auth",JSON.stringify({
+      access_token:"header.payload.signature",refresh_token:"browser-fixture-refresh",
+      expires_at:Math.round(Date.now()/1000)+3600,token_type:"bearer",user
+    })),account);
     for (const [index,route] of routes.entries()) {
       await page.goto(origin + route, { waitUntil: 'domcontentloaded' });
       assert.equal(await page.locator('[data-stu-boot], .source-mirror').count(), 0, route);
@@ -36,19 +44,21 @@ try {
     }
     // Signing in from the embedded assistant must replace the top-level page.
     // An OAuth flow inside its iframe leaves Google blocked and the button busy.
+    await page.evaluate(()=>localStorage.removeItem("stu-school-affairs-auth"));
+    await page.reload();
     await page.getByRole('button', { name: '開啟 AI 校園助理' }).click();
     const chatFrame=page.frameLocator('iframe.stu-assistant-frame');
-    await chatFrame.getByRole('button',{name:'Chat account and settings'}).click();
-    await chatFrame.getByRole('menuitem',{name:'Sign in',exact:true}).click();
-    await page.waitForURL('**/school-affairs/login');
-    assert.equal(page.url(), origin + '/school-affairs/login');
+    assert.equal(await chatFrame.getByRole('textbox',{name:'Your question'}).count(),0);
+    await chatFrame.getByRole('link',{name:'Sign in to use the campus assistant'}).click();
+    await page.waitForURL(url=>url.pathname==='/school-affairs/login');
+    assert.equal(new URL(page.url()).searchParams.get('next'),'/campus-assistant');
     await page.getByRole('button', { name: 'Continue with Google' }).waitFor();
     assert.equal(await page.locator('iframe.stu-assistant-frame').count(), 0, 'sign-in must leave the assistant frame');
     if (width === 1440) {
       // Existing tabs may already have the login page trapped in the old frame.
       await page.goto(origin + '/');
       await page.getByRole('button', { name: '開啟 AI 校園助理' }).click();
-      await page.frameLocator('iframe.stu-assistant-frame').getByRole('heading', { name: 'Campus assistant', exact: true }).waitFor();
+      await page.frameLocator('iframe.stu-assistant-frame').getByRole('link', { name: 'Sign in to use the campus assistant' }).waitFor();
       await page.locator('iframe.stu-assistant-frame').evaluate(frame => { frame.src = '/school-affairs/login'; });
       await page.frameLocator('iframe.stu-assistant-frame').getByRole('button', { name: 'Continue with Google' }).click();
       await page.waitForURL('**/school-affairs/login');

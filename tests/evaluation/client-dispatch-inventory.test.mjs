@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {discoverClientDispatchSurfaces,inspectClientDispatchSource,probeNativePredicate} from './client-dispatch-inventory.mjs';
 
-const dispatchSource=()=>readFile(new URL('../../src/services/schoolAffairsAssistant.ts',import.meta.url),'utf8');
+const dispatchSource=()=>readFile(new URL('./fixtures/original-school-affairs-client.ts.txt',import.meta.url),'utf8');
 
 test('the four direct readers and verified graph dispatch remain separately visible',async()=>{
   const inventory=await discoverClientDispatchSurfaces();
