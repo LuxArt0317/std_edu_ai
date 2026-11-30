@@ -22,7 +22,7 @@ const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pa
 if (!moodleFile && !externalFile) throw Error('Unsupported Moodle file link.');
 if (externalFile && !ownerEmail) throw Error('External file imports require the expected cloud account email.');
 const filename = externalFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv)$/iu.test(filename)) ||
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt)$/iu.test(filename)) ||
     (slidesFile && !/\.pptx$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
@@ -61,6 +61,14 @@ if (slidesFile) {
   if (!members.has('[Content_Types].xml') || !members.has('ppt/presentation.xml') ||
       [...members].some(member => /vbaproject[.]bin$/iu.test(member))) {
     throw Error('The Slides export is not a supported PowerPoint package.');
+  }
+}
+if (driveFile && /[.]odt$/iu.test(filename)) {
+  const mimetype = execFileSync('unzip', ['-p', file, 'mimetype'], {
+    encoding: 'utf8', timeout: 5000, maxBuffer: 1024,
+  });
+  if (mimetype.trim() !== 'application/vnd.oasis.opendocument.text') {
+    throw Error('The Drive file is not an OpenDocument text package.');
   }
 }
 const digest = data => createHash('sha256').update(data).digest('hex');
