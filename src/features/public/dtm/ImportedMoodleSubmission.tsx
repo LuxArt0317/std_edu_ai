@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {dtmEditorFileError} from '../../../services/dtmSubmissionEditor';
 import {affairsClient} from '../affairs/authClient';
+import type {DtmTranslate} from './locale';
 
 type Pending={id:string;filename:string;size:number;sha256:string};
 type Current={id:string;filename:string;size:number;savedAt:string};
@@ -25,7 +26,7 @@ async function uploadRpc(scope:Scope,signal:AbortSignal,action?:Record<string,st
   return action?null:await response.json() as Workspace|null;
 }
 
-export function ImportedMoodleSubmission({userId,courseId,assignment}:Scope){
+export function ImportedMoodleSubmission({userId,courseId,assignment,t}:Scope&{t:DtmTranslate}){
   const [workspace,setWorkspace]=useState<Workspace|null>();
   const [file,setFile]=useState<File>();
   const [busy,setBusy]=useState(false);
@@ -91,9 +92,9 @@ export function ImportedMoodleSubmission({userId,courseId,assignment}:Scope){
 
   const pending=workspace?.pending??attempt.current;
   if(!workspace?.canSubmit&&!workspace?.current&&!pending&&!error)return null;
-  return <section aria-label="stu.best assignment submission">
-    <h3>stu.best submission</h3>
-    <p>This submission is stored on stu.best.</p>
+  return <section aria-label={t('stu.best 作業繳交','stu.best assignment submission')}>
+    <h3>{t('stu.best 繳交紀錄','stu.best submission')}</h3>
+    <p>{t('此繳交紀錄儲存在 stu.best。','This submission is stored on stu.best.')}</p>
     {workspace?.current&&<p><strong>{workspace.current.filename}</strong>{' · '}
       <time dateTime={workspace.current.savedAt}>{new Date(workspace.current.savedAt).toLocaleString()}</time>{' '}
       <button type="button" disabled={busy} onClick={()=>void run(async signal=>{
@@ -104,24 +105,24 @@ export function ImportedMoodleSubmission({userId,courseId,assignment}:Scope){
         const url=new URL(data.signedUrl);
         if(url.origin!==new URL(import.meta.env.VITE_SUPABASE_URL).origin||url.pathname!=='/storage/v1/object/sign/'+bucket+'/'+userId+'/'+current.id||!url.searchParams.get('token'))throw Error('Invalid download link.');
         if(!signal.aborted)setSaveLink(url.href);
-      })}>Prepare download</button>
-      {saveLink&&<> <a href={saveLink} download={workspace.current.filename} rel="noreferrer">Save file</a></>}
+      })}>{t('準備下載','Prepare download')}</button>
+      {saveLink&&<> <a href={saveLink} download={workspace.current.filename} rel="noreferrer">{t('儲存檔案','Save file')}</a></>}
     </p>}
     {error&&<p role="alert">{error}</p>}
-    {pending&&<p>Pending upload: {pending.filename}{' '}
+    {pending&&<p>{t('待上傳檔案','Pending upload')} · {pending.filename}{' '}
       <button type="button" disabled={busy} onClick={()=>void run(async signal=>{
         await uploadRpc(scope,signal,{p_action:'cancel',p_id:pending.id});
         const updated=await uploadRpc(scope,signal);
         if(signal.aborted)return;
         setWorkspace(updated);attempt.current=undefined;
-      })}>Discard pending upload</button></p>}
+      })}>{t('取消待上傳檔案','Discard pending upload')}</button></p>}
     {workspace?.canSubmit&&<form onSubmit={submit}>
-      <label>Submission file <input ref={input} type="file" disabled={busy} onChange={event=>{
+      <label>{t('繳交檔案','Submission file')} <input ref={input} type="file" disabled={busy} onChange={event=>{
         const chosen=event.target.files?.[0];
         const problem=chosen&&(chosen.size===0?'Choose a file with content.':dtmEditorFileError(chosen));
         setFile(problem?undefined:chosen);setError(problem||'');
       }}/></label>{' '}
-      <button type="submit" disabled={!file||busy}>{busy?'Saving…':workspace.current?'Replace saved submission':'Save submission'}</button>
+      <button type="submit" disabled={!file||busy}>{busy?t('正在儲存…','Saving…'):workspace.current?t('替換已儲存的檔案','Replace saved submission'):t('儲存繳交檔案','Save submission')}</button>
     </form>}
   </section>;
 }

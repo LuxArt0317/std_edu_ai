@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {affairsClient} from '../affairs/authClient';
+import type {DtmTranslate} from './locale';
 
 type Reply = {id:string;body:string;created_at:string;mine:boolean};
 type ReplyState = {canReply:boolean;hasMore:boolean;replies:Reply[]};
@@ -19,7 +20,7 @@ async function forumRequest(props:Props,signal:AbortSignal,reply?:{id:string;bod
   return reply?null:await response.json() as ReplyState|null;
 }
 
-export function ImportedMoodleReplies({userId,courseId,thread}:Props) {
+export function ImportedMoodleReplies({userId,courseId,thread,t}:Props&{t:DtmTranslate}) {
   const [state,setState]=useState<ReplyState|null>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -59,19 +60,19 @@ export function ImportedMoodleReplies({userId,courseId,thread}:Props) {
   }
 
   if(!state&&!error)return null;
-  return <section aria-label="stu.best replies">
-    <h3>stu.best replies</h3>
+  return <section aria-label={t('stu.best 回覆','stu.best replies')}>
+    <h3>{t('stu.best 回覆','stu.best replies')}</h3>
     {error&&<p role="alert">{error}</p>}
-    {state?.hasMore&&<p>Showing the latest 100 replies.</p>}
+    {state?.hasMore&&<p>{t('顯示最近 100 則回覆。','Showing the latest 100 replies.')}</p>}
     {state?.replies.map(reply=><div key={reply.id} className="dtm-thread-reply">
-      <p><strong>{reply.mine?'You':'Course participant'}</strong>{' · '}
+      <p><strong>{reply.mine?t('你','You'):t('課程成員','Course participant')}</strong>{' · '}
         <time dateTime={reply.created_at}>{new Date(reply.created_at).toLocaleString()}</time></p>
       <p className="dtm-imported-text">{reply.body}</p>
     </div>)}
     {state?.canReply&&<form onSubmit={event=>void post(event)}>
-      <p>Your reply is visible to course participants who can open this discussion on stu.best.</p>
-      <label>Reply<textarea value={draft} onChange={event=>setDraft(event.target.value)} maxLength={8000} rows={4} disabled={busy}/></label>
-      <button type="submit" disabled={busy||!draft.trim()||new TextEncoder().encode(draft.trim()).length>8000}>{busy?'Posting…':'Post reply'}</button>
+      <p>{t('能在 stu.best 開啟此討論的課程成員可以看到你的回覆。','Your reply is visible to course participants who can open this discussion on stu.best.')}</p>
+      <label>{t('回覆','Reply')}<textarea value={draft} onChange={event=>setDraft(event.target.value)} maxLength={8000} rows={4} disabled={busy}/></label>
+      <button type="submit" disabled={busy||!draft.trim()||new TextEncoder().encode(draft.trim()).length>8000}>{busy?t('正在發佈…','Posting…'):t('發佈回覆','Post reply')}</button>
     </form>}
   </section>;
 }
