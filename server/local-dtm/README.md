@@ -51,6 +51,10 @@ The signed-in Participants page reads the instructor name from the owned course 
 
 **My course materials** and each imported course’s **Resources** page use the owner-scoped materials projection. Search is applied to the selected scope and returns 50 results at a time. The list opens saved details locally and identifies uncaptured records with their university link.
 
+### Course forums
+
+The signed-in **Forums** index filters the owned course’s activity records by forum type. It opens each saved board and its imported discussions through the same course URLs. Search covers forum headings and course sections.
+
 ## Persistent Postgres migration
 
 Migration `20261130100000_moodle_library.sql` creates owner-scoped course, activity, page and literal grade-row tables. The service-only seed function writes all four collections in one transaction and refuses a second seed for an initialized owner. Signed-in readers can only select rows owned by that account. Anonymous access and ordinary client writes are denied.
