@@ -72,6 +72,7 @@
 
 - Improve the Student Leave form and campus assistant layout on narrow screens (#139).
 
+- Add the owner-scoped Postgres Moodle library, incremental importer, and improved imported assignment views (#138).
 
 - Serve imported Moodle snapshots from private cloud storage for signed-in production owners (#135).
 

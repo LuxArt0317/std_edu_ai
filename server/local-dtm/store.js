@@ -1,10 +1,12 @@
-/** Local-only, owner-scoped Moodle content store. No credentials or remote writes. */
+/** Owner-scoped Moodle reads with a local SQLite importer and Postgres cutover. */
 import {mkdirSync,chmodSync,existsSync,lstatSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
 import {mkdtemp,writeFile,unlink,rmdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 const productionLibrary = () => process.env.VERCEL_ENV === 'production' && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
-const localLibrary = () => Boolean(process.env.LOCAL_DTM_DATABASE) && process.env.VERCEL!=='1' && !['production','preview'].includes(process.env.VERCEL_ENV);
+const localRuntime = () => process.env.VERCEL!=='1' && !['production','preview'].includes(process.env.VERCEL_ENV);
+const localLibrary = () => Boolean(process.env.LOCAL_DTM_DATABASE) && localRuntime();
+const postgresLibrary = () => process.env.MOODLE_LIBRARY_BACKEND === 'postgres';
 const cloudBucket = 'private-moodle-captures';
 
 async function openProductionLibrary(account, owner) {
@@ -37,7 +39,7 @@ export function sourceKey(value){
  if(!/^\/$|^\/my\/$|^\/course\/(?:view|index)\.php$|^\/mod\/(?:assign|url|page|resource|folder|quiz|forum|workshop)\/view\.php$|^\/grade\/report\/(?:user|overview)\/index\.php$/.test(u.pathname))throw Error('Unsupported Moodle page.');
  u.searchParams.sort();return u.pathname+u.search;
 }
-export function libraryEnabled(){return localLibrary()||productionLibrary();}
+export function libraryEnabled(){return localLibrary()||productionLibrary()||postgresLibrary();}
 function principal(account){if(!account?.user?.id||!account?.user?.email)throw Object.assign(Error('Sign in to School Affairs.'),{status:401});return account.user;}
 async function open(create=false){
  if(!localLibrary())return null;const path=process.env.LOCAL_DTM_DATABASE;
@@ -65,9 +67,11 @@ export function validateImport(input){
  }return input;
 }
 export async function importLibrary(account,input){
- const user=principal(account);if(!localLibrary())throw Object.assign(Error('Local Moodle import is disabled.'),{status:404});
+ const user=principal(account);if(!localRuntime()||!(localLibrary()||postgresLibrary()))throw Object.assign(Error('Local Moodle import is disabled.'),{status:404});
  if(!process.env.LOCAL_DTM_IMPORT_EMAIL||user.email.toLowerCase()!==process.env.LOCAL_DTM_IMPORT_EMAIL.toLowerCase())throw Object.assign(Error('This account cannot import Moodle content.'),{status:403});
- validateImport(input);const db=await open(true),stamp=new Date().toISOString();
+ validateImport(input);
+ if(postgresLibrary())return importPostgresLibrary(account,input);
+ const db=await open(true),stamp=new Date().toISOString();
  try{db.exec('BEGIN IMMEDIATE');
  for(const c of input.courses)db.prepare('INSERT INTO courses VALUES(?,?,?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET title=excluded.title,term=excluded.term,code=excluded.code,instructor=excluded.instructor').run(user.id,c.id,c.title,c.term,c.code,c.instructor);
  for(const p of input.pages){const key=sourceKey(p.url);db.prepare('INSERT INTO pages VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner,key) DO UPDATE SET course_id=excluded.course_id,title=excluded.title,text=excluded.text,payload=excluded.payload,captured_at=excluded.captured_at').run(user.id,key,p.courseId||null,p.title,p.text,JSON.stringify(p),stamp);
@@ -77,28 +81,29 @@ export async function importLibrary(account,input){
  }catch(e){db.exec('ROLLBACK');throw e;}finally{db.close();}
 }
 function assignmentStatus(payload) {
- const rows = payload ? JSON.parse(payload).tables.flat() : [];
+ const rows = payload ? (typeof payload==='string'?JSON.parse(payload):payload).tables.flat() : [];
  const find = labels => rows.find(row => labels.includes(row[0]?.trim().toLowerCase()))?.[1]?.trim() || null;
  const statusText = find(['submission status', '繳交狀態', '提交狀態']);
  const dueText = find(['due date', '規定繳交時間', '截止日期']);
  let status = 'unknown';
+ if (/^(?:this assignment does not require you to submit anything online\.?|這個作業不需要您在網上繳交任何東西[。.]?)$/iu.test(statusText || '')) status = 'not_required';
  if (/^(?:submitted for grading|submitted|已繳交(?:，等待評分中)?|已提交)$/iu.test(statusText || '')) status = 'submitted';
  if (/^(?:no submissions? (?:have been made yet|made)|not submitted|沒有繳交作業|未繳交|未提交)$/iu.test(statusText || '')) status = 'not_submitted';
  if (/^(?:draft(?: \(not submitted\))?|草稿(?:（未繳交）)?)$/iu.test(statusText || '')) status = 'draft';
  return {status,statusText,dueText};
 }
 
-function assignmentView(db, owner, courses, offset, query, period) {
+function assignmentView(db, owner, courses, offset, query, period, records) {
  const newestTerm=period==='earlier'?courses.map(course=>course.term).filter(term=>/^\d{3}學年度第[1-3]學期$/.test(term)).sort().at(-1):null;
  if(period==='earlier')courses=courses.filter(course=>newestTerm&&/^\d{3}學年度第[1-3]學期$/.test(course.term)&&course.term<newestTerm);
  const selected = new Map(courses.map(course => [course.id, course]));
- const rows = db.prepare(`
+ const rows = (records??db.prepare(`
    SELECT a.course_id courseId, a.title, a.source_key sourceKey, p.payload, p.captured_at capturedAt
    FROM activities a LEFT JOIN pages p
      ON p.owner=a.owner AND p.course_id=a.course_id AND p.key=a.source_key
    WHERE a.owner=? AND a.source_key LIKE '/mod/assign/view.php?%'
    ORDER BY a.course_id, a.position
- `).all(owner).filter(row => selected.has(row.courseId) &&
+ `).all(owner)).filter(row => selected.has(row.courseId) &&
    (!query || row.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
  const assignments = rows.map(({payload,sourceKey,courseId,title,capturedAt}) => ({
    courseId, courseTitle:selected.get(courseId).title, term:selected.get(courseId).term,
@@ -106,9 +111,9 @@ function assignmentView(db, owner, courses, offset, query, period) {
    url:payload||period==='earlier' ? '/dtm/course/import-'+courseId+'?source='+encodeURIComponent(sourceKey) : null,
    sourceUrl:sourceOrigin+sourceKey,
  }));
- const byStatus = {submitted:0,not_submitted:0,draft:0,unknown:0};
+ const byStatus = {submitted:0,not_submitted:0,draft:0,not_required:0,unknown:0};
  for (const assignment of assignments) byStatus[assignment.status]++;
- const statusOrder = {not_submitted:0,draft:0,submitted:1,unknown:2};
+ const statusOrder = {not_submitted:0,draft:0,submitted:1,not_required:1,unknown:2};
  assignments.sort((a,b) => period==='earlier'?(b.term.localeCompare(a.term)||a.title.localeCompare(b.title)):statusOrder[a.status]-statusOrder[b.status]);
  const limit = 25;
  return {enabled:true, courses:[], pages:[], counts:{pages:0,activities:assignments.length,gradeRows:0},
@@ -117,18 +122,18 @@ function assignmentView(db, owner, courses, offset, query, period) {
    assignmentPage:{offset,limit,nextOffset:offset+limit<assignments.length?offset+limit:null}};
 }
 
-function quizView(db, owner, courses, offset, query) {
+function quizView(db, owner, courses, offset, query, records) {
  const selected = new Map(courses.map(course => [course.id, course]));
- const rows = db.prepare(`
+ const rows = (records??db.prepare(`
    SELECT a.course_id courseId, a.title, a.availability, a.source_key sourceKey, p.payload, p.captured_at capturedAt
    FROM activities a LEFT JOIN pages p
      ON p.owner=a.owner AND p.course_id=a.course_id AND p.key=a.source_key
    WHERE a.owner=? AND (a.kind='quiz' OR a.source_key LIKE '/mod/quiz/view.php?%')
    ORDER BY a.course_id, a.position
- `).all(owner).filter(row => selected.has(row.courseId) &&
+ `).all(owner)).filter(row => selected.has(row.courseId) &&
    (!query || row.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
  const quizzes = rows.map(({payload,sourceKey,courseId,title,capturedAt,availability}) => {
-   const page = payload ? JSON.parse(payload) : null;
+   const page = typeof payload==='string'?JSON.parse(payload):payload;
    const tables = page?.tables ?? [];
    const setting = labels => tables.flat().find(row => row.length === 2 &&
      labels.includes(row[0]?.trim().toLowerCase()))?.[1]?.trim() || null;
@@ -161,6 +166,7 @@ export async function readLibrary(account,query={}){
  if(query.period!==undefined&&(query.view!=='assignments'||query.period!=='earlier'||query.term!==undefined||query.course_id!==undefined))throw Object.assign(Error('Choose a supported Moodle assignment period.'),{status:400});
  if(query.kind!==undefined&&(query.view!=='activities'||!['assign','forum','page','quiz','url','workshop','resource','folder'].includes(query.kind)))throw Object.assign(Error('Choose a supported Moodle activity type.'),{status:400});
  const offset=query.offset===undefined?0:Number(query.offset);if(!Number.isSafeInteger(offset)||offset<0||offset>100000||query.offset!==undefined&&!/^\d+$/.test(String(query.offset)))throw Object.assign(Error('Invalid activity offset.'),{status:400});
+ if(postgresLibrary())return readPostgresLibrary(account,query,offset);
  const hosted=productionLibrary()?await openProductionLibrary(account,user.id):null;
  const db=hosted?.db??await open();if(!db)return {enabled:libraryEnabled(),courses:[],pages:[],counts:{pages:0,activities:0,gradeRows:0}};
  try{let courses=db.prepare('SELECT id,title,term,code,instructor FROM courses WHERE owner=? ORDER BY term DESC,id').all(user.id);
@@ -181,4 +187,92 @@ export async function readLibrary(account,query={}){
  const activities=['activities','materials'].includes(query.view)?db.prepare('SELECT a.id,a.course_id courseId,a.section,a.position,a.title,a.kind,a.description,a.availability,a.source_key sourceKey,p.key capturedKey,p.captured_at capturedAt FROM activities a LEFT JOIN pages p ON p.owner=a.owner AND p.course_id=a.course_id AND p.key=a.source_key WHERE a.owner=? ORDER BY a.course_id,a.position').all(user.id).filter(a=>selectedIds.has(a.courseId)&&(!query.kind||a.kind===query.kind)&&(query.view!=='materials'||['resource','folder','url','page','book','file','label','lesson','imscp'].includes(a.kind))).filter(a=>!query.q||[a.title,a.section,a.description].some(v=>v.toLocaleLowerCase().includes(query.q.toLocaleLowerCase()))).map(({sourceKey,capturedKey,...a})=>({...a,detailAvailable:Boolean(capturedKey),availabilityState:a.availability.trim()?'captured_text':'unknown',completionStatus:'unknown',sourceUrl:sourceKey?sourceOrigin+sourceKey:null,url:sourceKey?'/dtm/course/import-'+a.courseId+'?source='+encodeURIComponent(sourceKey):'/dtm/course/import-'+a.courseId})):undefined;
  return {enabled:true,courses,counts,pending,...(activities?{activities:activities.slice(offset,offset+50),activityCoverage:{coursesChecked:courses.length,detailCaptured:activities.filter(activity=>activity.detailAvailable).length,completionKnown:0},activityPage:{total:activities.length,offset,limit:50,nextOffset:offset+50<activities.length?offset+50:null}}:{}),pages:rows.map(r=>{const p=JSON.parse(r.payload);return {...p,localUrl:p.courseId?'/dtm/course/import-'+p.courseId+(/^\/grade\/report\/user\//.test(sourceKey(p.url))?'/grades':'?source='+encodeURIComponent(sourceKey(p.url))):'/dtm',capturedAt:r.captured_at};})};
  }finally{db.close();await hosted?.cleanup();}
+}
+
+
+function postgresProject(account) {
+ const project=new URL(account.url);
+ if(project.protocol!=='https:'||!/^([a-z0-9]+)\.supabase\.co$/u.test(project.hostname)||project.port||!account.key||!account.token)
+  throw Error('Verified School Affairs access is required.');
+ return project.origin;
+}
+
+async function importPostgresLibrary(account,input) {
+ const origin=postgresProject(account);
+ const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!key)throw Error('The server Moodle import credential is unavailable.');
+ if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(account.user.id))
+  throw Error('Invalid Moodle account.');
+ const pages=input.pages.map(payload=>{
+  const source_key=sourceKey(payload.url);
+  if(source_key.startsWith('/course/view.php?')&&source_key!=='/course/view.php?id='+payload.courseId)
+   throw Error('The course outline does not match its course.');
+  const outline=source_key.startsWith('/course/view.php?')?payload.activities.map(activity=>({
+   id:activity.id,section:activity.section,title:activity.title,kind:activity.kind,
+   description:activity.description,availability:activity.availability,
+   sourceKey:activity.url?sourceKey(activity.url):null,
+  })):[];
+  return {source_key,payload,outline};
+ });
+ const response=await fetch(origin+'/rest/v1/rpc/import_moodle_library',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(60000),
+  headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  body:JSON.stringify({p_owner:account.user.id,p_courses:input.courses,p_pages:pages}),
+ });
+ if(!response.ok)throw Error('The Moodle database rejected the import.');
+ const result=await response.json();
+ if(result.pages!==pages.length||result.courses!==input.courses.length||!Number.isFinite(Date.parse(result.importedAt)))
+  throw Error('The Moodle database did not confirm the import.');
+ return result;
+}
+
+async function readPostgresLibrary(account,query,offset) {
+ const origin=postgresProject(account);
+ const page=query.page_key?sourceKey(query.page_key):null;
+ const terms=query.q?.trim().split(/\s+/u).slice(0,8).map(value=>value.replace(/[\\%_]/gu,'')).filter(Boolean)??[];
+ const remaining=Math.min(12000,(account.requestDeadline??Infinity)-Date.now());
+ if(remaining<=0)throw Error('Moodle database lookup deadline reached.');
+ const response=await fetch(origin+'/rest/v1/rpc/read_moodle_library',{
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(remaining),
+  headers:{apikey:account.key,Authorization:'Bearer '+account.token,'Content-Type':'application/json'},
+  body:JSON.stringify({p_view:query.view??'',p_course:query.course_id??null,p_page:page,p_terms:terms}),
+ });
+ if(!response.ok)throw Error('The Moodle database did not respond.');
+ const data=await response.json();
+ for(const activity of data.activities){
+  if(activity.capturedAt)activity.capturedAt=new Date(activity.capturedAt).toISOString();
+ }
+ const courses=data.courses.filter(course=>(!query.term||course.term===query.term)&&
+   (query.view!=='courses'||!query.q||query.q.toLocaleLowerCase().trim().split(/\s+/u)
+     .every(word=>[course.title,course.code,course.instructor,course.term].some(field=>field.toLocaleLowerCase().includes(word)))));
+ if(query.view==='assignments')return assignmentView(null,null,courses,offset,query.q,query.period,data.activities);
+ if(query.view==='quizzes')return quizView(null,null,courses,offset,query.q,data.activities);
+ const selected=new Set(courses.map(course=>course.id));
+ const gradeRows=new Map();
+ for(const grade of data.grades){
+  if(!gradeRows.has(grade.course_id)||gradeRows.get(grade.course_id)===null)gradeRows.set(grade.course_id,grade.cells);
+ }
+ for(const course of courses){
+  const cells=gradeRows.get(course.id);
+  Object.assign(course,{gradeText:cells?.[2]??null,rangeText:cells?.[3]??null,
+    percentageText:cells?.[4]??null,rankText:cells?.[5]??null,gradeReportAvailable:gradeRows.has(course.id),
+    url:'/dtm/course/import-'+course.id+'/grades',courseUrl:'/dtm/course/import-'+course.id});
+ }
+ const pending=query.view==='coverage'?data.activities.map(({courseId,sourceKey,title})=>({courseId,sourceKey,title})):undefined;
+ const activities=['activities','materials'].includes(query.view)?data.activities.filter(a=>selected.has(a.courseId)&&
+   (!query.kind||a.kind===query.kind)&&(query.view!=='materials'||['resource','folder','url','page','book','file','label','lesson','imscp'].includes(a.kind))&&
+   (!query.q||[a.title,a.section,a.description].some(text=>text.toLocaleLowerCase().includes(query.q.toLocaleLowerCase()))))
+  .map(({sourceKey,capturedKey,payload,...a})=>({...a,detailAvailable:Boolean(capturedKey),
+    availabilityState:a.availability.trim()?'captured_text':'unknown',completionStatus:'unknown',
+    sourceUrl:sourceKey?sourceOrigin+sourceKey:null,
+    url:'/dtm/course/import-'+a.courseId+(sourceKey?'?source='+encodeURIComponent(sourceKey):'')})):undefined;
+ const pages=data.pages.filter(({payload:p})=>((!query.course_id&&!query.term)||selected.has(p.courseId))&&
+   (query.view!=='grades'||p.url.includes('/grade/report/user/'))).map(({payload:p,captured_at})=>({...p,
+    localUrl:p.courseId?'/dtm/course/import-'+p.courseId+(/^\/grade\/report\/user\//u.test(sourceKey(p.url))?'/grades':'?source='+encodeURIComponent(sourceKey(p.url))):'/dtm',
+    capturedAt:new Date(captured_at).toISOString()}));
+ return {enabled:true,courses,counts:data.counts,pending,pages,...(activities?{
+  activities:activities.slice(offset,offset+50),
+  activityCoverage:{coursesChecked:courses.length,detailCaptured:activities.filter(a=>a.detailAvailable).length,completionKnown:0},
+  activityPage:{total:activities.length,offset,limit:50,nextOffset:offset+50<activities.length?offset+50:null},
+ }:{})};
 }
