@@ -278,3 +278,6 @@
 
 .dtm-imported-image { margin: 1rem 0; }
 .dtm-imported-image img { display: block; max-width: 100%; height: auto; }
+
+.dtm-thread-reply { border-top: 1px solid #dce7e2; margin-top: .75rem; padding-top: .75rem; }
+.dtm-imported-assignment form textarea { display: block; width: 100%; margin: .4rem 0; border: 1px solid #b9cec5; padding: .65rem; }

@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Link,useLocation} from 'react-router';
+import {ImportedMoodleReplies} from './ImportedMoodleReplies';
 import {affairsClient} from '../affairs/authClient';
 import type {ImportedAsset,ImportedLibrary,ImportedPage} from '../../../../server/local-dtm/store.js';
 
@@ -160,7 +161,8 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
     <div className="dtm-imported-text">{post.body}</div>
    </section>)}
    {page.links.length>0&&<ul>{page.links.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId} asset={assets.get(link.url)}/></li>)}</ul>}
-   <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle to reply</a></p>
+   <ImportedMoodleReplies key={userId+courseId+wanted} userId={userId} courseId={courseId} thread={wanted}/>
+   <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle</a></p>
   </article>;
  }
  const [documentHeader,...documentRows]=page.tables[0]??[];
