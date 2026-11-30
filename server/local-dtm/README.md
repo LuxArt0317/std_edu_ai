@@ -88,3 +88,7 @@ Migration `20261201120000_moodle_slides_files.sql` extends the asset index to ve
 Migration `20261201130000_moodle_drive_documents.sql` preserves verified
 original OpenDocument text files linked from Drive. The activity displays
 extracted text and uses the same private download control for the file.
+
+Migration `20261201140000_moodle_drive_presentations.sql` allows private
+storage of original Drive PowerPoint files. Activity details retain the
+linked file and extracted slide text separately.

@@ -1703,3 +1703,10 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify all ten Statistics course destinations and record the unfulfilled source gaps.
 - [ ] Obtain usable source copies for the nine Statistics activity links and the textbook.
 - [ ] Verify the publisher release and continue other courses while the Statistics sources are unavailable.
+
+## [Issue #138] Import the management and animation material batches
+
+- [x] Verify six Management Information Systems and seven Multimedia Animation activity links.
+- [x] Import searchable text and nine original files with private byte and access checks.
+- [x] Apply the original Drive presentation migration and verify signed-in UI.
+- [ ] Complete review of the publisher change and move on to the other listed activity destinations.
