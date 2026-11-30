@@ -2,12 +2,13 @@ import {useEffect,useState} from 'react';
 import type {ImportedLibrary} from '../../../../server/local-dtm/store.js';
 import {requestImportedMoodle} from './ImportedMoodle';
 
-export function useImportedActivityPage(userId:string,view:'assignments'|'quizzes',courseId?:string){
+export function useImportedActivityPage(userId:string,view:'assignments'|'quizzes'|'materials',courseId?:string,search?:string){
  const [offset,setOffset]=useState(0);
  const [revision,setRevision]=useState(0);
  const [result,setResult]=useState<{userId:string;path:string;revision:number;data?:ImportedLibrary}>();
  const params=new URLSearchParams({scope:'dtm-library',view,offset:String(offset)});
  if(courseId)params.set('course_id',courseId);
+ if(search)params.set('q',search);
  const path='/api/affairs-data?'+params;
  useEffect(()=>{
   const controller=new AbortController();

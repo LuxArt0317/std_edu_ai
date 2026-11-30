@@ -1,6 +1,7 @@
 import {DtmImport,DtmImportedCourse,DtmImportedGrades,useImportedMoodle} from './ImportedMoodle';
 import {ImportedAssignments} from './ImportedAssignments';
 import {ImportedQuizzes} from './ImportedQuizzes';
+import {ImportedMaterials} from './ImportedMaterials';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Bell, ChevronDown, ChevronRight, ExternalLink, LogOut, MessageSquare, Search } from 'lucide-react';
@@ -39,7 +40,7 @@ const dashboardSocials=[
 ] as const;
 
 type CourseHeader=Pick<DtmCourse,'id'|'title'|'code'|'term'>&Partial<Pick<DtmCourse,'sourceMode'>>;
-type DtmRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean};
+type DtmRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'materials'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean;resources?:boolean};
 function dtmRoute(pathname:string):DtmRoute {
   const path = pathname.replace(/^\/school-sites\/dtm\.stu\.edu\.tw/,'/dtm').replace(/\/$/,'');
   if (path==='/dtm/login'||path==='/dtm/login/index.php') return {mode:'login'};
@@ -47,6 +48,7 @@ function dtmRoute(pathname:string):DtmRoute {
   if (path==='/dtm/dashboard'||path==='/dtm/my') return {mode:'dashboard'};
   if (path==='/dtm/assignments') return {mode:'assignments'};
   if (path==='/dtm/quizzes') return {mode:'quizzes'};
+  if (path==='/dtm/materials') return {mode:'materials'};
   if (path==='/dtm/grades') return {mode:'grades'};
   const overview=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/grades\/overview$/.exec(path);
   if(overview)return {mode:'course',id:overview[1],view:'grades',gradeReportView:'overview'};
@@ -58,6 +60,8 @@ function dtmRoute(pathname:string):DtmRoute {
   if(participants)return {mode:'course',id:participants[1],participants:true};
   const quizzes=/^\/dtm\/course\/(import-\d{1,12})\/quizzes$/.exec(path);
   if(quizzes)return {mode:'course',id:quizzes[1],quizzes:true};
+  const resources=/^\/dtm\/course\/(import-\d{1,12})\/resources$/.exec(path);
+  if(resources)return {mode:'course',id:resources[1],resources:true};
   const course = /^\/dtm\/course\/([a-zA-Z0-9-]+)(?:\/([a-z]+))?$/.exec(path);
   if (course && (!course[2] || dtmViews.includes(course[2] as DtmView)))
     return {mode:'course',id:course[1],view:(course[2]||'materials') as DtmView};
@@ -72,7 +76,7 @@ function DashboardBlockContent({enabled,noOverflow=false,children}:{enabled:bool
   return enabled?<div className="dtm-dashboard-block-content">{noOverflow?<div className="dtm-dashboard-no-overflow">{children}</div>:children}</div>:<>{children}</>;
 }
 
-function Navigation({courses,home,dashboard,selected,view,gradeReportView,material,participants,quizzes,displayName,t,dashboardBlock,dashboardControls}:{courses:CourseHeader[];home:boolean;dashboard:boolean;selected?:CourseHeader;view?:DtmView;gradeReportView?:'overview';material?:Pick<DtmMaterial,'id'|'title'>;participants?:boolean;quizzes?:boolean;displayName:string;t:DtmTranslate;dashboardBlock?:'important'|'navigation'|'contacts';dashboardControls?:ReactNode}) {
+function Navigation({courses,home,dashboard,selected,view,gradeReportView,material,participants,quizzes,resources,displayName,t,dashboardBlock,dashboardControls}:{courses:CourseHeader[];home:boolean;dashboard:boolean;selected?:CourseHeader;view?:DtmView;gradeReportView?:'overview';material?:Pick<DtmMaterial,'id'|'title'>;participants?:boolean;quizzes?:boolean;resources?:boolean;displayName:string;t:DtmTranslate;dashboardBlock?:'important'|'navigation'|'contacts';dashboardControls?:ReactNode}) {
   const [membersOpen,setMembersOpen]=useState(false);
   const ownTerms = new Map(coursesByTerm(courses));
   const terms = [...new Set<string>([...navigationTerms,...ownTerms.keys()])]
@@ -114,6 +118,7 @@ function Navigation({courses,home,dashboard,selected,view,gradeReportView,materi
                   :<button className="dtm-tree-member" type="button" onClick={()=>setMembersOpen(true)}>{t('成員','Participants')}</button>}</li>
                   {course.id.startsWith('import-')&&<li><Link to={courseHref(course.id)+'/assignments'} aria-current={view==='assignments'?'page':undefined}>{t('作業','Assignments')}</Link></li>}
                   {course.id.startsWith('import-')&&<li><Link to={courseHref(course.id)+'/quizzes'} aria-current={quizzes?'page':undefined}>{t('測驗','Quizzes')}</Link></li>}
+                  {course.id.startsWith('import-')&&<li><Link to={courseHref(course.id)+'/resources'} aria-current={resources?'page':undefined}>{t('教材清單','Resources')}</Link></li>}
                   <li><Link to={courseHref(course.id)+'/grades'} aria-current={view==='grades'?'page':undefined}>{t('成績','Grades')}</Link></li>
                   {material&&<li><details open><summary>{t('教材區','Course materials')}</summary><ul><li><Link to={courseHref(course.id)+'/material/'+encodeURIComponent(material.id)} aria-current="page"><img src="/dtm-theme/url.svg" alt="" width="16" height="16"/>{material.title}</Link></li></ul></details></li>}</ul>
               </details>
@@ -247,6 +252,7 @@ function WorkspaceHeader({route,course,assignment,material,displayName,t,dashboa
         {route.view==='grades'&&(route.gradeReportView==='overview'?<><ChevronRight size={16} aria-hidden="true"/><span>{t('綜覽報告','Overview report')}</span></>:<><ChevronRight size={16} aria-hidden="true"/><Link to={courseHref(course.id)+'/grades'}>{t('成績管理','Grade administration')}</Link><ChevronRight size={16} aria-hidden="true"/><span>{t('用戶報告','User report')}</span></>)}
         {route.participants&&<><ChevronRight size={16} aria-hidden="true"/><span aria-current="page">{t('成員','Participants')}</span></>}
         {route.quizzes&&<><ChevronRight size={16} aria-hidden="true"/><span aria-current="page">{t('測驗','Quizzes')}</span></>}
+        {route.resources&&<><ChevronRight size={16} aria-hidden="true"/><span aria-current="page">{t('教材清單','Resources')}</span></>}
         {assignment&&<><ChevronRight size={16} aria-hidden="true"/><Link to={courseHref(course.id)+'/assignments'}>{t('作業','Assignments')}</Link><ChevronRight size={16} aria-hidden="true"/>
           <Link to={courseHref(course.id)+'/assignment/'+assignment.id} aria-current={route.submissionView==='detail'?'page':undefined}>{assignment.title}</Link>
           {route.submissionView==='edit'&&<><ChevronRight size={16} aria-hidden="true"/><span>{t('編輯繳交作業','Edit submission')}</span></>}</>}
@@ -255,7 +261,7 @@ function WorkspaceHeader({route,course,assignment,material,displayName,t,dashboa
       </>:route.mode==='dashboard'?dashboardConfiguration?<>
         <Link to="/dtm/dashboard" aria-disabled={!dashboardConfiguration.canCancel} onClick={event=>{event.preventDefault();if(dashboardConfiguration.canCancel)dashboardConfiguration.onCancel();}}>{t('儀表板','Dashboard')}</Link>
         <ChevronRight size={16} aria-hidden="true"/><span>{dashboardConfiguration.title}</span><ChevronRight size={16} aria-hidden="true"/><span aria-current="page">{t('組態','Configuration')}</span>
-      </>:t('儀表板','Dashboard'):route.mode==='assignments'?t('我的作業','My assignments'):route.mode==='quizzes'?t('我的測驗','My quizzes'):route.mode==='grades'?t('我的成績','My grades'):t('我的教材網','My DTM workspace')}
+      </>:t('儀表板','Dashboard'):route.mode==='assignments'?t('我的作業','My assignments'):route.mode==='materials'?t('我的教材','My course materials'):route.mode==='quizzes'?t('我的測驗','My quizzes'):route.mode==='grades'?t('我的成績','My grades'):t('我的教材網','My DTM workspace')}
     </nav>}
   </>;
 }
@@ -309,7 +315,7 @@ function SignedInWorkspace({userId,route,t,hash,displayName,creatingCourse,onCre
     {loading&&!snapshot&&<p role="status">{t('載入課程紀錄中…','Loading course records…')}</p>}
     {snapshot&&route.mode==='dashboard'&&<DtmDashboardLayout userId={userId} t={t} renderHeader={configuration=><WorkspaceHeader route={route} displayName={displayName} t={t} dashboardConfiguration={configuration}/>} renderBlock={(id,controls)=><Navigation courses={allCourses} home={false} dashboard displayName={snapshot.profile.displayName||displayName} t={t} dashboardBlock={id} dashboardControls={controls}/>}/>}
     {(snapshot||importedCourses.length>0||route.mode==='course')&&route.mode!=='dashboard'&&<div className={'dtm-columns'+(route.mode==='home'?'':' dtm-columns-course')}>
-      <Navigation courses={navigationCourses} home={route.mode==='home'} dashboard={false} selected={selected} view={route.view} gradeReportView={route.gradeReportView} material={material} participants={route.participants} quizzes={route.quizzes} displayName={snapshot?.profile.displayName||displayName} t={t}/>
+      <Navigation courses={navigationCourses} home={route.mode==='home'} dashboard={false} selected={selected} view={route.view} gradeReportView={route.gradeReportView} material={material} participants={route.participants} quizzes={route.quizzes} resources={route.resources} displayName={snapshot?.profile.displayName||displayName} t={t}/>
       <section className={'dtm-center'+(route.mode==='course'?' dtm-course-center':'')+((route.mode==='grades'||route.view==='grades')?' dtm-grade-center':'')+(route.assignmentId?' dtm-submission-center':'')+(route.materialId?' dtm-resource-center':'')} aria-label={t('教材網內容','Digital teaching materials content')}>
         {route.mode==='home'?<DtmHome courses={allCourses} t={t}/>
           :route.mode==='grades'&&imported?.courses.length?<DtmImportedGrades library={imported}/>
@@ -317,6 +323,8 @@ function SignedInWorkspace({userId,route,t,hash,displayName,creatingCourse,onCre
           :importedCourse&&route.view==='assignments'?<ImportedAssignments key={userId+':'+importedCourse.id} userId={userId} courseId={importedCourse.id.slice(7)} t={t}/>
           :route.mode==='quizzes'?<ImportedQuizzes key={userId+':all'} userId={userId} t={t}/>
           :importedCourse&&route.quizzes?<ImportedQuizzes key={userId+':'+importedCourse.id} userId={userId} courseId={importedCourse.id.slice(7)} t={t}/>
+          :route.mode==='materials'?<ImportedMaterials key={userId+':all'} userId={userId} t={t}/>
+          :importedCourse&&route.resources?<ImportedMaterials key={userId+':'+importedCourse.id} userId={userId} courseId={importedCourse.id.slice(7)} t={t}/>
           :importedCourse&&route.participants?<ImportedParticipants course={importedCourse} displayName={snapshot?.profile.displayName||displayName} t={t}/>
           :importedCourse?<DtmImportedCourse userId={userId} courseId={importedCourse.id.slice(7)} view={route.view}/>
           :route.materialId?exactResource.loading?<p role="status">{t('載入教材中…','Loading material…')}</p>
@@ -403,6 +411,7 @@ export default function DigitalMaterials() {
             <DropdownMenuItem onSelect={()=>setCreatingCourseFor(user.id)}>{t('新增課程','Add course')}</DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/dtm/assignments">{t('我的作業','My assignments')}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/dtm/quizzes">{t('我的測驗','My quizzes')}</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/dtm/materials">{t('我的教材','My course materials')}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/dtm/grades">{t('我的成績','My grades')}</Link></DropdownMenuItem>
             <DropdownMenuItem onSelect={()=>window.dispatchEvent(new Event(campusAssistantOpenEvent))}>{t('校園助理','Campus assistant')}</DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/school-affairs/privacy">{t('帳號與隱私','Account and privacy')}</Link></DropdownMenuItem>
