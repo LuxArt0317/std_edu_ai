@@ -1679,3 +1679,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify the provider can complete a Hosted turn with Terra.
 - [x] Set the runtime and Auto display defaults together and run focused checks.
 - [ ] Verify the signed-in Auto flow on stu.best.
+
+## [Issue #138] Store original PDF files for database-backed course materials
+
+- [x] Add verified Drive PDF links to the private asset index and check the migration with a rolled-back transaction.
+- [x] Publish the shared Operating Systems PDF and verify signed-in delivery and guest denial.
+- [ ] Continue the source inventory and remaining activity and workflow migration.

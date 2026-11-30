@@ -235,3 +235,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #193: Browser favicon fix is ready for release verification. The existing PNG crest assets are used by the public mirror and the conventional ICO serves the same crest.
 
 - #195: GPT-6.1 Terra is the release candidate default for Campus Assistant Auto. Explicit model choices retain priority. Production rollout has not been verified.
+
+- #138: Migration 20261201100000 is applied and recorded in production. All six Operating Systems activities link to the same private original PDF through the existing file control. Week 1 generated a signed-in download link. Storage bytes matched the source and guest requests were denied.
