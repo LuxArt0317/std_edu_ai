@@ -42,8 +42,11 @@ export function DtmImport({userId}:{userId:string}){
  </details></main>;
 }
 const key=(url:string)=>{const u=new URL(url,'https://dtm.stu.edu.tw');u.searchParams.sort();return u.pathname+u.search;};
-function ImportedLink({url,title,courseId}:{url:string;title:string;courseId:string}){
- const u=new URL(url);if(u.hostname==='dtm.stu.edu.tw'&&!u.pathname.startsWith('/pluginfile.php/')&&!/sesskey|token|logout/.test(url))return <Link to={'/dtm/course/import-'+courseId+'?source='+encodeURIComponent(key(url))}>{title}</Link>;
+function ImportedLink({url,title,courseId,local=false}:{url:string;title:string;courseId:string;local?:boolean}){
+ const u=new URL(url);
+ if(local&&u.origin==='https://dtm.stu.edu.tw'&&!u.pathname.startsWith('/pluginfile.php/')&&!/sesskey|token|logout/.test(url)){
+  return <Link to={'/dtm/course/import-'+courseId+'?source='+encodeURIComponent(key(url))}>{title}</Link>;
+ }
  return <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>;
 }
 function ImportedAssignment({page,courseId,introduction}:{page:ImportedPage;courseId:string;introduction:string}){
@@ -100,9 +103,9 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
  const introduction=page.tables.length?page.text.slice(0,page.text.indexOf(page.tables[0]?.[0]?.[0]||'\0')).trim().split('\n').slice(1).join('\n').trim():'';
  if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} introduction={introduction}/>;
  return <div className="dtm-imported-content">
- {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink url={a.url} title={a.title} courseId={courseId}/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
+ {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
  <><h2>{page.text.split('\n')[0]||page.title}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
- <ul>{page.links.map((l,i)=><li key={i}><ImportedLink url={l.url} title={l.title||l.url} courseId={courseId}/></li>)}</ul></>}
+ <ul>{page.links.map((l,i)=><li key={i}><ImportedLink url={l.url} title={l.title||l.url} courseId={courseId} local={data.pages.some(candidate=>key(candidate.url)===key(l.url)&&new URL(l.url).origin===new URL(candidate.url).origin)}/></li>)}</ul></>}
  </div>;
 }
 
