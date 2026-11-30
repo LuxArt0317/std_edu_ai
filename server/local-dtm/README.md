@@ -58,3 +58,7 @@ Migration `20261130120000_moodle_library_imports.sql` lets the existing loopback
 The local source on 30 November 2026 contained 47 course records, 116 captured pages, 694 listed activities and 383 literal table rows. The listing categories were 158 assignments, 90 forums, 40 pages, 7 quizzes, 398 URL activities and 1 workshop. The outline-to-detail join found 659 distinct unresolved source links. This is a lower bound on missing content within the available account, not a count of every university page.
 
 For a complete migration, verify each discovered activity destination, its title and body, linked resources and role-specific status. Track inaccessible, unsupported, and externally hosted content separately. Assignment submission and feedback, quiz attempts, forum participation, workshop submissions, grade views, course browsing, and download authorization require their own end-to-end checks. Published local actions need the corresponding local records, permissions, persistence and audit trail. A page existing in the outline is only discovery evidence.
+
+### Completed quiz reviews
+
+An owned quiz activity can carry a structured completed attempt review. Open **Review completed attempt** on the quiz page to see its saved summary, questions, responses and feedback. Download privately imported question images from their question. Images with only a source link still open in university Moodle. This view reads the existing quiz record under the same owner policy. Starting or submitting a new attempt remains a separate workflow.

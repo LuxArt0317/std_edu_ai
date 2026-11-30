@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Open completed Moodle quiz reviews from owned course activity pages (#138).
+
 - Recheck source coverage when general account discovery stops on an empty view (#165).
 
 - Answer broad Moodle materials questions from the owned imported course outlines (#164).

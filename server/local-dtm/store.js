@@ -75,10 +75,27 @@ function validInlineImages(images) {
  }
  return true;
 }
+function validQuizReview(review){
+ if(!review||!str(review.url,4000)||!Array.isArray(review.summary)||review.summary.length>30||
+    !Array.isArray(review.questions)||review.questions.length<1||review.questions.length>250)return false;
+ const url=new URL(review.url);
+ if(url.origin!==sourceOrigin||url.username||url.password||url.hash||url.pathname!=='/mod/quiz/review.php'||
+    !/^\?attempt=\d{1,12}$/u.test(url.search))return false;
+ if(review.summary.some(row=>!Array.isArray(row)||row.length!==2||row.some(value=>!str(value,20000))))return false;
+ return review.questions.every((question,index)=>question&&question.number===String(index+1)&&
+  [question.status,question.prompt,question.response,question.feedback].every(value=>str(value,50000))&&
+  Array.isArray(question.images)&&question.images.length<=20&&question.images.every(image=>{
+   if(!image||!str(image.url,4000)||!str(image.alt,2000))return false;
+   const source=new URL(image.url);
+   return source.origin===sourceOrigin&&source.pathname.startsWith('/pluginfile.php/')&&
+    !source.username&&!source.password&&!source.hash&&!source.search;
+  }));
+}
 export function validateImport(input){
  if(!input||!Array.isArray(input.courses)||!Array.isArray(input.pages)||input.courses.length>500||input.pages.length>5000||JSON.stringify(input).length>12_000_000)throw Error('Invalid or oversized Moodle import.');
  const ids=new Set();for(const c of input.courses){if(!/^\d{1,12}$/.test(c.id)||ids.has(c.id)||!['title','term','code','instructor'].every(k=>str(c[k],1000)))throw Error('Invalid course metadata.');ids.add(c.id);}
  const keys=new Set();for(const p of input.pages){const key=sourceKey(p.url);if(keys.has(key)||!str(p.title,2000)||!str(p.text)||!Array.isArray(p.tables)||!Array.isArray(p.links)||!Array.isArray(p.activities)||p.courseId&&!ids.has(p.courseId))throw Error('Invalid source page.');keys.add(key);
+ if(p.quizReview!==undefined&&(!key.startsWith('/mod/quiz/view.php?')||!validQuizReview(p.quizReview)))throw Error('Invalid quiz review.');
  if(p.inlineImages!==undefined&&(!key.startsWith('/mod/page/view.php?')||!validInlineImages(p.inlineImages)))throw Error('Invalid inline Moodle images.');
  if(p.forumPosts!==undefined&&(!key.startsWith('/mod/forum/discuss.php?')||!Array.isArray(p.forumPosts)||p.forumPosts.length>500||
     p.forumPosts.some(post=>!post||!str(post.subject,2000)||!str(post.byline,2000)||!str(post.body,50000)||!post.body.trim())))throw Error('Invalid forum posts.');
