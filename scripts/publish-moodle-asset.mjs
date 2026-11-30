@@ -1,0 +1,81 @@
+import { createHash } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, isAbsolute } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { sourceKey } from '../server/local-dtm/store.js';
+
+const [courseId, page, source, file] = process.argv.slice(2);
+const sourceDatabase = process.env.LOCAL_DTM_DATABASE;
+const maxBytes = 25_000_000;
+if (!/^\d{1,12}$/u.test(courseId ?? '') || !page || !source || !file || !isAbsolute(file) || !sourceDatabase) {
+  throw Error('Provide course ID, Moodle page URL, referenced file URL, and an absolute downloaded file path.');
+}
+const pageKey = sourceKey(page);
+const sourceUrl = new URL(source);
+if (sourceUrl.origin !== 'https://dtm.stu.edu.tw' || !sourceUrl.pathname.startsWith('/pluginfile.php/') ||
+    sourceUrl.username || sourceUrl.password || sourceUrl.hash || [...sourceUrl.searchParams.keys()].some(key => key !== 'forcedownload')) {
+  throw Error('Unsupported Moodle file link.');
+}
+const filename = decodeURIComponent(basename(sourceUrl.pathname));
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename)) throw Error('Invalid Moodle filename.');
+const db = new DatabaseSync(sourceDatabase, { readOnly: true });
+let owner;
+try {
+  const rows = db.prepare('SELECT owner,payload FROM pages WHERE course_id=? AND key=?').all(courseId, pageKey);
+  if (rows.length !== 1 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(rows[0].owner) ||
+      !JSON.parse(rows[0].payload).links.some(link => link.url === sourceUrl.href)) {
+    throw Error('The file is absent from a unique owned course page.');
+  }
+  owner = rows[0].owner;
+} finally { db.close(); }
+const info = await stat(file);
+if (!info.isFile() || info.size < 1 || info.size > maxBytes) throw Error('Moodle file is empty or exceeds the storage limit.');
+const bytes = await readFile(file);
+if (bytes.length !== info.size || /^\s*(?:<!doctype html|<html)/iu.test(bytes.subarray(0, 512).toString('utf8'))) {
+  throw Error('The downloaded file changed or contains a sign-in page.');
+}
+const digest = data => createHash('sha256').update(data).digest('hex');
+const sha256 = digest(bytes);
+const ref = process.env.MOODLE_CAPTURE_PROJECT_REF;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const configuredUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+if (!ref || !/^[a-z0-9]+$/u.test(ref) || !key || !configuredUrl || new URL(configuredUrl).origin !== `https://${ref}.supabase.co`) {
+  throw Error('Configure the intended Supabase project and server credential.');
+}
+const origin = new URL(configuredUrl).origin;
+const request = (path, options = {}) => fetch(origin + path, {
+  ...options, redirect: 'error', signal: AbortSignal.timeout(30000),
+  headers: { apikey: key, Authorization: `Bearer ${key}`, ...options.headers },
+});
+const pageFilter = new URLSearchParams({ owner: `eq.${owner}`, course_id: `eq.${courseId}`, source_key: `eq.${pageKey}`, select: 'payload' });
+const cloudPage = await request('/rest/v1/moodle_library_pages?' + pageFilter);
+if (!cloudPage.ok || !(await cloudPage.json()).some(row => row.payload.links.some(link => link.url === sourceUrl.href))) {
+  throw Error('The associated page and file link are missing in the target project.');
+}
+const record = { owner, course_id: courseId, source_url: sourceUrl.href, filename, sha256, byte_size: bytes.length };
+const assetFilter = new URLSearchParams({ owner: `eq.${owner}`, course_id: `eq.${courseId}`, source_url: `eq.${sourceUrl.href}`, select: 'sha256,byte_size' });
+const indexPath = '/rest/v1/moodle_library_assets';
+const lookup = async () => {
+  const response = await request(indexPath + '?' + assetFilter);
+  if (!response.ok) throw Error(`Private asset lookup failed (HTTP ${response.status}).`);
+  return (await response.json())[0];
+};
+const existing = await lookup();
+if (existing && (existing.sha256 !== sha256 || existing.byte_size !== bytes.length)) throw Error('A different file is already registered for this source.');
+const object = '/private-moodle-assets/' + owner + '/' + sha256;
+const uploaded = await request('/storage/v1/object' + object, {
+  method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'false' }, body: bytes,
+});
+if (!uploaded.ok && ![400, 409].includes(uploaded.status)) throw Error(`Private asset upload failed (HTTP ${uploaded.status}).`);
+const check = await request('/storage/v1/object/authenticated' + object);
+if (!check.ok || digest(Buffer.from(await check.arrayBuffer())) !== sha256) throw Error('Private storage bytes differ from the downloaded file.');
+if (!existing) {
+  const registered = await request(indexPath, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
+  if (!registered.ok && registered.status !== 409) throw Error(`Private metadata insert failed (HTTP ${registered.status}).`);
+}
+const saved = await lookup();
+const anonymous = await fetch(origin + '/storage/v1/object/public' + object, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+if (saved?.sha256 !== sha256 || saved.byte_size !== bytes.length || ![400, 403, 404].includes(anonymous.status)) {
+  throw Error('Private asset verification failed.');
+}
+console.log(JSON.stringify({ filename, bytes: bytes.length, verifiedReadback: true, publicReadDenied: true }));

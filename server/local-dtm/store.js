@@ -167,12 +167,22 @@ function quizView(db, owner, courses, offset, query, records) {
 
 export async function readLibrary(account,query={}){
  const user=principal(account);if(Object.keys(query).some(k=>!['scope','course_id','page_key','q','view','term','offset','kind','period'].includes(k)))throw Object.assign(Error('Invalid Moodle library query.'),{status:400});
- if(query.view!==undefined&&!['coverage','grades','courses','activities','materials','assignments','quizzes'].includes(query.view))throw Object.assign(Error('Invalid Moodle library view.'),{status:400});
+ if(query.view!==undefined&&!['coverage','grades','courses','activities','materials','assignments','quizzes','assets'].includes(query.view))throw Object.assign(Error('Invalid Moodle library view.'),{status:400});
  for(const key of ['course_id','page_key','q','term'])if(query[key]!==undefined&&(typeof query[key]!=='string'||!query[key].trim()||query[key].length>(key==='page_key'?1000:200)))throw Object.assign(Error('Invalid Moodle selector.'),{status:400});
  if(query.course_id!==undefined&&!/^\d{1,12}$/.test(query.course_id))throw Object.assign(Error('Choose an imported course.'),{status:400});
  if(query.period!==undefined&&(query.view!=='assignments'||query.period!=='earlier'||query.term!==undefined||query.course_id!==undefined))throw Object.assign(Error('Choose a supported Moodle assignment period.'),{status:400});
  if(query.kind!==undefined&&(query.view!=='activities'||!['assign','forum','page','quiz','url','workshop','resource','folder'].includes(query.kind)))throw Object.assign(Error('Choose a supported Moodle activity type.'),{status:400});
  const offset=query.offset===undefined?0:Number(query.offset);if(!Number.isSafeInteger(offset)||offset<0||offset>100000||query.offset!==undefined&&!/^\d+$/.test(String(query.offset)))throw Object.assign(Error('Invalid activity offset.'),{status:400});
+ if(query.view==='assets'){
+  if(!query.course_id||Object.keys(query).some(key=>!['scope','view','course_id'].includes(key)))
+   throw Object.assign(Error('Choose an imported course for file lookup.'),{status:400});
+  const params=new URLSearchParams({course_id:'eq.'+query.course_id,select:'source_url,filename,storage_path'});
+  const response=await fetch(postgresProject(account)+'/rest/v1/moodle_library_assets?'+params,{
+   redirect:'error',signal:AbortSignal.timeout(8000),headers:{apikey:account.key,Authorization:'Bearer '+account.token},
+  });
+  if(!response.ok)throw Object.assign(Error('Private Moodle files are unavailable.'),{status:503});
+  return {enabled:true,courses:[],pages:[],counts:{pages:0,activities:0,gradeRows:0},assets:await response.json()};
+ }
  if(postgresLibrary())return readPostgresLibrary(account,query,offset);
  const hosted=productionLibrary()?await openProductionLibrary(account,user.id):null;
  const db=hosted?.db??await open();if(!db)return {enabled:libraryEnabled(),courses:[],pages:[],counts:{pages:0,activities:0,gradeRows:0}};
