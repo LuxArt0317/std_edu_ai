@@ -272,3 +272,6 @@
 .dtm-imported-assignment header > p { color: #52635d; margin: .25rem 0; }
 .dtm-imported-assignment h3, .dtm-imported-assignment caption { text-align: start; font-size: 1.1rem; font-weight: 650; margin: 0 0 .5rem; }
 .dtm-imported-assignment th[scope='row'] { text-align: start; width: 35%; min-width: 7rem; }
+
+.dtm-saved-file { color: #21574b; text-align: start; text-decoration: underline; text-underline-offset: .18em; }
+.dtm-saved-file:disabled { opacity: .7; }
