@@ -34,9 +34,13 @@ function SchoolPreviewNotice({ compact }: { compact: boolean }) {
 }
 
 function SchoolAccountAssistant({ embedded = false }: { embedded?: boolean }) {
-  const {user} = useAffairsAuth();
+  const {user,loading} = useAffairsAuth();
   const {pathname} = useLocation();
-  return <PublicAssistant key={user?.id || "anonymous"} initialOpen={pathname === "/campus-assistant"} embedded={embedded} />;
+  if(loading)return null;
+  if(!user)return embedded||pathname==='/campus-assistant'
+    ? <p className="mirror-index"><a href="/school-affairs/login?next=%2Fcampus-assistant" target={embedded?'_top':undefined}>Sign in to use the campus assistant</a></p>
+    : null;
+  return <PublicAssistant key={user.id} initialOpen={pathname === "/campus-assistant"} embedded={embedded} />;
 }
 function LegacyElearningEntry() {
   const { pathname, search } = useLocation();
@@ -93,7 +97,7 @@ export default function PublicSite() {
       <Routes>
         <Route path="/" element={<SourceMirror />} />
         <Route path="/分機表" element={<ContactDirectory />} />
-        <Route path="/campus-assistant" element={<main className="mirror-index"><h1>校園助理</h1><p>Ask about the university, services and announcements. Open the assistant below to start a conversation.</p><a href="/">Return to the university homepage</a></main>} />
+        <Route path="/campus-assistant" element={<main className="mirror-index"><h1>校園助理</h1><p>Ask about the university, services and announcements.</p><a href="/">Return to the university homepage</a></main>} />
         <Route path="/campus-directory" element={<main className="mirror-index"><h1>校園導覽</h1><p>Browse campus services and copied school pages.</p><a href="/local-pages">Browse copied pages</a><br /><a href="/">Return to the university homepage</a></main>} />
         <Route path="/local-pages" element={<LocalPageIndex key={search} />} />
         <Route

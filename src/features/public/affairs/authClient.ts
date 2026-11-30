@@ -18,6 +18,7 @@ export const affairsStorageKey = 'stu-school-affairs-auth';
 export const affairsCallbackPath = '/school-affairs/auth/callback';
 const returnKey = 'stu-school-affairs-return';
 export function safeSchoolReturnPath(value:string|null,fallback='/school-affairs') {
+  if(value==='/campus-assistant')return value;
   const selectedOffering=catalogDetailRoute(value);
   if(selectedOffering)return selectedOffering.path;
   if(value?.startsWith('/elearning/')){

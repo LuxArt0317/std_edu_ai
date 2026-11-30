@@ -225,3 +225,7 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #164: Route Moodle material inventory questions to the private imported source with qualified coverage and direct links. Local implementation pending deployment.
 
 - #165: General discovery now checks an alternate authorized read after an empty view, including when planning stops. Verified Moodle materials, quizzes, tuition receipts, and existing grade coverage locally.
+
+- #189: Campus chat defaults to Hosted Agents on the feature branch. Chat and commentary require a verified School Affairs session. Local provider smoke and authenticated route fixtures passed. No production rollout in this change.
+
+- #189: Also verified a live Hosted response through the signed-in local browser and a separate signed-out browser origin with a sign-in link and no composer. The four HTTP routes returned 401 anonymously. Runtime packaging, TypeScript and both runtime lints passed.

@@ -520,9 +520,9 @@ function App() {
         try {
           const auth = await affairsClient?.auth.getSession();
           const signed = auth?.data.session;
-          if ((hosted || item.scope === "account") && !signed)
+          if (!signed)
             throw new Error(
-              "Not run: sign in to School Affairs to test your account.",
+              "Not run: sign in to School Affairs to run a chatbot evaluation.",
             );
           const images = await Promise.all(
             (item.attachments || []).map(async (file) => {

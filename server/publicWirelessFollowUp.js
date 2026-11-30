@@ -44,3 +44,15 @@ export function publicWirelessFollowUp(question, history = []) {
     activity:[{kind:'wireless-context',label:'Reused the campus Wi‑Fi guide',detail:'Carried forward the Wi‑Fi topic and applied the device or location you supplied.',status:'complete'}],
   };
 }
+
+export function publicWirelessSetup(question) {
+  const text=question.trim().replace(/[?.!]+$/u,'');
+  if(!/^how (?:to|do i|can i) connect (?:to )?(?:the )?(?:(?:school|campus|stu|dorm) )?wi[ -]?fi(?: (?:on|using|with) windows(?: 1[01])?)?$/iu.test(text))return null;
+  const reply=publicWirelessFollowUp(/\bwindows\b/iu.test(text)?'Windows':'Give me the instructions',[
+    {role:'user',content:text},
+  ]);
+  return reply&&{...reply,activity:[{
+    kind:'wireless-context',label:'Checked the campus Wi-Fi guide',
+    detail:'Read the captured university setup instructions.',status:'complete',
+  }]};
+}

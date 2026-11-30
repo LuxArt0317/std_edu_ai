@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import {deploymentEnvironment} from '../../scripts/deployment-env.mjs';
 import dataHandler from '../../api/affairs-data.ts';
 import managerHandler from '../../api/affairs-manage.ts';
-import assistantHandler from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as assistantHandler} from '../../api/affairs-assistant.ts';
 
 // Real API/database/browser checks for 39-1 and 11-3. Only generated account fixtures may be changed.
 // The configured administrator must already exist; this test never changes its auth/profile rows.

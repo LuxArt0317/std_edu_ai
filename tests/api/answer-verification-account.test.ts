@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import handler from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as handler} from '../../api/affairs-assistant.ts';
 
 test('private endpoint refreshes records after rejection without repeating initialization or executing writes',async()=>{
   const saved={...process.env},original=globalThis.fetch;

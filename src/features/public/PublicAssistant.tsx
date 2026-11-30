@@ -21,6 +21,7 @@ import {
   type AssistantProgress,
 } from "../../services/researchAssistant";
 import { useAffairsAuth } from "./affairs/authContext";
+import {requestAssistantConversationUpdate} from '../../services/assistantConversationUpdate';
 import {askWebsiteAssistant} from "../../services/websiteAssistant";
 import { clubUuid } from "../../../server/clubServicesContract.js";
 import { writeClubEquipment } from "../../services/clubServices";
@@ -58,7 +59,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   showLauncher?: boolean;
 }) {
   const {user,loading} = useAffairsAuth();
-  const scope = loading ? null : user ? `account:${user.id}` : 'public';
+  const scope = loading || !user ? null : `account:${user.id}`;
   const sessions=useAssistantSessions(scope);
   const [open, setOpen] = useState(initialOpen),
     [query, setQuery] = useState(""),
@@ -137,7 +138,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     if(commands.consumeCommand(text))return;
     const attached = options.attached||images;
     const question = text.trim() || (attached.length ? "Please explain the attached image." : "");
-    if (!question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
+    if (!user || !question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
     runningRef.current=true;setClarification('');setAwaitingReply(false);
     const request = ++sequence.current,
       controller = new AbortController();
@@ -159,10 +160,12 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
       if(commentaryBusy||controller.signal.aborted||commentaryController.signal.aborted)return;
       commentaryBusy=true;
       try{
-        const response=await fetch('/api/research-assistant?resource=conversation-update',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.any([commentaryController.signal,AbortSignal.timeout(9000)]),body:JSON.stringify({question,phase:commentaryAttempt++?'progress':'acknowledgment',history:messages.slice(-6).map(m=>({role:m.role,content:m.content})),activity:currentActivity,prior:commentary.map(m=>m.text)})});
-        if(!response.ok||response.status===204)return;
-        const value=await response.json();
-        if(typeof value.text!=='string'||!value.text.trim()||request!==sequence.current||controller.signal.aborted||commentaryController.signal.aborted||commentary.some(u=>u.text===value.text))return;
+        const value=await requestAssistantConversationUpdate(user.id,{
+          question,phase:commentaryAttempt++?'progress':'acknowledgment',
+          history:messages.slice(-6).map(m=>({role:m.role,content:m.content})),
+          activity:currentActivity,prior:commentary.map(m=>m.text),
+        },AbortSignal.any([commentaryController.signal,AbortSignal.timeout(9000)]));
+        if(typeof value?.text!=='string'||!value.text.trim()||request!==sequence.current||controller.signal.aborted||commentaryController.signal.aborted||commentary.some(u=>u.text===value.text))return;
         const update={id:commentaryAttempt===1?'initial':window.crypto.randomUUID(),text:value.text.slice(0,360)};commentary.push(update);
         setMessages(old=>old.map(item=>item.id===answerId&&item.phase==='working'?{...item,updates:[...(item.updates||[]).filter(u=>u.id!==update.id),update].slice(-12)}:item));
       }catch{/* Failed commentary must never interrupt the actual answer. */}finally{commentaryBusy=false;}
@@ -199,8 +202,8 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     const next = [...images];
     for (const file of Array.from(files)) {
       if (next.length >= 2) { setError("Attach up to two images per message."); break; }
-      if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 1_500_000 || file.size < 32) {
-        setError("Use PNG, JPEG or WebP images under 1.5 MB each."); continue;
+      if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 750_000 || file.size < 32) {
+        setError("Use PNG, JPEG or WebP images up to 750 KB each."); continue;
       }
       try {
         const dataUrl = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Image could not be read"));reader.readAsDataURL(file);});
@@ -281,6 +284,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
       if(pendingAction.current===controller){pendingAction.current=null;setActionBusy(null);}
     }
   }
+  if (!scope) return null;
   const contextUsage=assistantContextUsage(messages.filter(message=>message.phase!=='working'));
   const contextLabel=english?'Conversation context':'對話上下文';
   return (
@@ -373,14 +377,12 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-w-[calc(100vw-1.5rem)]">
                 <div className="px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {user ? `Signed in as ${user.email || "your School Affairs account"}` : loading ? "Checking sign-in…" : "Signed out"}
+                  {user?.email || "School Affairs account"}
                 </div>
-                {user?<DropdownMenuItem onSelect={()=>void (async()=>{
+                <DropdownMenuItem onSelect={()=>void (async()=>{
                   sequence.current++;pending.current?.abort();pendingAction.current?.abort();queueRef.current=[];setQueued([]);runningRef.current=false;setAwaitingReply(false);setBusy(false);setActionBusy(null);
                   try{await signOutAffairs();}catch(reason){setError(reason instanceof Error?reason.message:'Sign out failed.');}
-                })()}>Sign out</DropdownMenuItem>:<DropdownMenuItem asChild>
-                  <a href="/school-affairs/login" target={embedded?"_top":undefined}>Sign in</a>
-                </DropdownMenuItem>}
+                })()}>Sign out</DropdownMenuItem>
                 <DropdownMenuItem variant="destructive"
                   disabled={busy||!!actionBusy||sessions.syncing||sessions.loadingChat||!messages.length}
                   onSelect={()=>void sessions.deleteChat()}>

@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {accountEvidence,accountTools,supplementalAccountTools,answerAccountWithVerification,planAccountLookup} from '../../server/answerVerificationAccount.js';
 import {accountRecordViews} from '../../server/accountRecordViews.js';
 import {answerLinksSupported,reviewMatchesEvidence,validEvidence} from '../../server/answerVerificationModel.js';
-import handler from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as handler} from '../../api/affairs-assistant.ts';
 import {answerPrivateAffairsQuestion} from '../../server/affairsAnswer.js';
 
 const at='2026-11-13T01:02:03.123456+08:00';

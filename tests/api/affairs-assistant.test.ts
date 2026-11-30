@@ -1,7 +1,7 @@
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
-import affairsHandler from '../../api/affairs-assistant.ts';
-import publicHandler from '../../api/research-assistant.ts';
+import {originalAffairsAssistant as affairsHandler} from '../../api/affairs-assistant.ts';
+import publicHandler from '../../server/researchAssistantHandler.js';
 import {answerDirectoryQuestion,answerSchoolSystemSearch,directoryEntries} from '../../server/schoolAffairsDirectory.js';
 import {questionKind} from '../../server/schoolWebSearch.js';
 import {accountTools,requiredNativeTools} from '../../server/answerVerificationAccount.js';

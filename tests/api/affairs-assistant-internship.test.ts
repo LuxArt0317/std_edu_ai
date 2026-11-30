@@ -4,7 +4,7 @@ import {createAffairsAssistantHandler} from '../../api/affairs-assistant.ts';
 import {
   createInternshipProbe,internshipObservationDigest,internshipObservationHeader,verifyInternshipObservation,
 } from '../../server/internshipObservation.js';
-import researchHandler from '../../api/research-assistant.ts';
+import researchHandler from '../../server/researchAssistantHandler.js';
 import {schoolSubjectRecordsPath} from '../../src/features/public/affairs/studentServices.js';
 import {buildInternshipNativeCases,internshipNativeFixtureForCase,internshipNativeManifest} from '../evaluation/internship-native-cases.mjs';
 

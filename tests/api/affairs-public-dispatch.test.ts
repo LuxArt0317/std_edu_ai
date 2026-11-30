@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {after, beforeEach, test} from 'node:test';
-import affairsHandler, {createAffairsAssistantHandler, dispatchPublicResearch} from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as affairsHandler, createAffairsAssistantHandler, dispatchPublicResearch} from '../../api/affairs-assistant.ts';
 import {createAssistantStream} from '../../server/assistantStream.js';
 
 type PublicHandler=NonNullable<NonNullable<Parameters<typeof createAffairsAssistantHandler>[0]>['publicResearch']>;

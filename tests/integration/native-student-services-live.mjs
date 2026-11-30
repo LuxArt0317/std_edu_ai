@@ -8,7 +8,7 @@ import {deploymentEnvironment} from '../../scripts/deployment-env.mjs';
 import dataHandler from '../../api/affairs-data.ts';
 import actionHandler from '../../api/affairs-action.ts';
 import managerHandler from '../../api/affairs-manage.ts';
-import assistantHandler from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as assistantHandler} from '../../api/affairs-assistant.ts';
 
 process.umask(0o077);
 const deployment=JSON.parse(await readFile('deployment.json','utf8'));

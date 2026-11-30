@@ -21,7 +21,7 @@ export function applicationApiSpec() {
   spec.info.description='Direct HTTP endpoints used by the site. Local Swagger enables GET requests only. Chatbot tool discovery, reads, proposals, and confirmation are documented separately.';
   const definitions=[
     ['/api/campus-route',['get','post'],'Public campus directory and route calculation',false,'Campus'],
-    ['/api/research-assistant',['get','post'],'Public school answers, model options, and school news',false,'Campus'],
+    ['/api/research-assistant',['get','post'],'School Affairs sign-in required for campus chat; public model options and school news',false,'Campus'],
     ['/api/affairs-assistant',['post'],'Signed-in School Affairs chat',true,'School Affairs'],
     ['/api/affairs-data',['get'],'Read owned School Affairs and Moodle records by scope',true,'School Affairs'],
     ['/api/affairs-action',['post'],'Submit a validated student action',true,'School Affairs'],

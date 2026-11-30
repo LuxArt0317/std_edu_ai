@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import {createAffairsAssistantHandler} from '../../api/affairs-assistant.ts';
-import researchHandler from '../../api/research-assistant.ts';
+import researchHandler from '../../server/researchAssistantHandler.js';
 import {studentLeaveAssistantPlan,studentLeaveSelectedTools} from '../../server/studentLeaveAssistantPlan.js';
 import {formatSupplementalAccountAnswers} from '../../server/supplementalAccountAnswers.js';
 import {readStudentLeaveEvidence} from '../../server/accountStudentLeaveEvidence.js';

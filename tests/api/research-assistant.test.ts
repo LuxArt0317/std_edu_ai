@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after,test } from "node:test";
-import handler, {createResearchAssistantHandler} from "../../api/research-assistant.ts";
+import handler, {createResearchAssistantHandler} from "../../server/researchAssistantHandler.js";
 
 type Captured = {
   statusCode: number;

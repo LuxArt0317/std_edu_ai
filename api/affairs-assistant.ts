@@ -1,3 +1,4 @@
+import {hostedAssistantHandler} from '../server/hostedCampusAssistant.js';
 import {dispatchCampusReads} from '../server/campusRequestDispatcher.js';
 import {answerWeeklyChecklist,isWeeklyChecklist} from '../server/assistantWeeklyChecklist.js';
 import {rememberTurnEvidence,reuseTurnEvidence,turnEvidenceKey} from '../server/assistantTurnEvidence.js';
@@ -1248,4 +1249,5 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
 };
 }
 
-export default withUserAssistantSettings(createAffairsAssistantHandler());
+export const originalAffairsAssistant=withUserAssistantSettings(createAffairsAssistantHandler());
+export default hostedAssistantHandler;

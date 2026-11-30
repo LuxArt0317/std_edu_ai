@@ -4,7 +4,7 @@ import {isAbsolute} from 'node:path';
 import {test} from 'node:test';
 import {pathToFileURL} from 'node:url';
 import actionHandler from '../../api/affairs-action.ts';
-import assistantHandler from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as assistantHandler} from '../../api/affairs-assistant.ts';
 import {assertConfirmedAssignmentTrackerSchema,checkConfirmedAssignmentTrackerRoundTrip,confirmedAssignmentTrackerContract,confirmedAssignmentTrackerDigest,
   confirmedAssignmentTrackerMode,confirmedAssignmentTrackerPlan,deleteConfirmedAssignmentTrackerRows,observeConfirmedAssignmentTrackerCallers,
   readConfirmedAssignmentTrackerRows,seedConfirmedAssignmentTrackerRows,verifyConfirmedAssignmentTrackerAbsent} from './confirmed-assignment-tracker-preview.mjs';

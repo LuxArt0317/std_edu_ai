@@ -32,6 +32,9 @@ jobs:
       - run: npm run verify:handoff
       - run: npm run verify:dependency-audit
   browser:
+    env:
+      VITE_SUPABASE_URL: https://qa-auth.example.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: browser-fixture-key
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

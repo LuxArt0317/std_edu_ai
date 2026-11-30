@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {requestAssistantConversationUpdate} from '../../services/assistantConversationUpdate';
 import {readAssistantConversation,saveAssistantConversation,sanitizeAssistantMessages,MAX_CONVERSATION_MESSAGES,type AssistantMessage} from '../../services/assistantConversation';
 import {boundedAssistantText} from '../../services/assistantActivityBudget.js';
 import {conversationRequest,newAssistantSession,readAssistantSessions,remoteSession,saveAssistantSessions,type AssistantSession,type SessionIndex,type SessionCacheResult} from '../../services/assistantSessions';
@@ -88,14 +89,12 @@ export function useAssistantSessions(scope:string|null){
   const titleCandidateId = active && firstQuestion &&
     active.title === boundedAssistantText(firstQuestion,80) ? active.id : undefined;
   useEffect(()=>{
-    if(!scope||!titleCandidateId||!firstQuestion)return;
+    if(!scope?.startsWith('account:')||!titleCandidateId||!firstQuestion)return;
     const controller=new AbortController();
     const fallback=boundedAssistantText(firstQuestion,80);
-    void fetch('/api/research-assistant?resource=conversation-update',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({phase:'title',question:firstQuestion.slice(0,600)}),
-      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(9000)]),
-    }).then(response=>response.status===200?response.json():null).then(result=>{
+    void requestAssistantConversationUpdate(scope.slice('account:'.length),{
+      phase:'title',question:firstQuestion.slice(0,600),
+    },AbortSignal.any([controller.signal,AbortSignal.timeout(9000)])).then(result=>{
       if(controller.signal.aborted||typeof result?.title!=='string')return;
       const title=boundedAssistantText(result.title,70).trim();
       if(!title||title===fallback)return;
