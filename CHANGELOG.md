@@ -15,6 +15,8 @@
 
 - Answer broad Moodle materials questions from the owned imported course outlines (#164).
 
+- Search saved Moodle materials across imported courses and distinguish saved pages from upstream links (#138).
+
 - Keep public comparisons on the same grade lookup as standalone questions, including retry follow-ups (#161).
 
 - Show a circular conversation context meter in the Campus Assistant composer (#162).

@@ -47,6 +47,10 @@ Use `view=assignments&period=earlier` to read owned earlier terms, sorted newest
 
 The signed-in Participants page reads the instructor name from the owned course metadata. The page also shows the current workspace account. A full university roster requires a separate authorized source import.
 
+### Materials search
+
+**My course materials** and each imported course’s **Resources** page use the owner-scoped materials projection. Search is applied to the selected scope and returns 50 results at a time. The list opens saved details locally and identifies uncaptured records with their university link.
+
 ## Persistent Postgres migration
 
 Migration `20261130100000_moodle_library.sql` creates owner-scoped course, activity, page and literal grade-row tables. The service-only seed function writes all four collections in one transaction and refuses a second seed for an initialized owner. Signed-in readers can only select rows owned by that account. Anonymous access and ordinary client writes are denied.
