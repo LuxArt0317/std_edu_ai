@@ -1685,3 +1685,7 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Add verified Drive PDF links to the private asset index and check the migration with a rolled-back transaction.
 - [x] Publish the shared Operating Systems PDF and verify signed-in delivery and guest denial.
 - [ ] Continue the source inventory and remaining activity and workflow migration.
+
+- [x] Import all ten listed Artificial Intelligence URL activities and verify their stored destinations.
+- [x] Add CSV support beside the existing Drive PDF handling; verify signed-in download and public denial.
+- [ ] Resolve the next missing course links and confirm the external interactive tool content if it becomes available.

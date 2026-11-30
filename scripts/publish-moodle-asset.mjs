@@ -13,13 +13,13 @@ if (!/^\d{1,12}$/u.test(courseId ?? '') || !page || !source || !file || !isAbsol
 }
 const pageKey = sourceKey(page);
 const sourceUrl = new URL(source);
-const drivePdf = /^https:\/\/drive[.]google[.]com\/file\/d\/[A-Za-z0-9_-]{10,200}\/preview$/u.test(source) && sourceUrl.href === source;
+const driveFile = /^https:\/\/drive[.]google[.]com\/file\/d\/[A-Za-z0-9_-]{10,200}\/preview$/u.test(source) && sourceUrl.href === source;
 const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pathname.startsWith('/pluginfile.php/') &&
   !sourceUrl.username && !sourceUrl.password && !sourceUrl.hash && [...sourceUrl.searchParams.keys()].every(key => key === 'forcedownload');
-if (!moodleFile && !drivePdf) throw Error('Unsupported Moodle file link.');
-if (drivePdf && !ownerEmail) throw Error('Drive PDF imports require the expected cloud account email.');
-const filename = drivePdf ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (drivePdf && !/\.pdf$/iu.test(filename))) {
+if (!moodleFile && !driveFile) throw Error('Unsupported Moodle file link.');
+if (driveFile && !ownerEmail) throw Error('Drive file imports require the expected cloud account email.');
+const filename = driveFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv)$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
 let owner;
@@ -40,7 +40,15 @@ const bytes = await readFile(file);
 if (bytes.length !== info.size || /^\s*(?:<!doctype html|<html)/iu.test(bytes.subarray(0, 512).toString('utf8'))) {
   throw Error('The downloaded file changed or contains a sign-in page.');
 }
-if (drivePdf && bytes.subarray(0, 5).toString('ascii') !== '%PDF-') throw Error('The downloaded Drive file is not a PDF.');
+if (driveFile && /[.]pdf$/iu.test(filename) && bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+  throw Error('The downloaded Drive file is not a PDF.');
+}
+if (driveFile && /[.]csv$/iu.test(filename)) {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  if (text.includes('\0') || !text.split(/\r?\n/u, 1)[0].includes(',')) {
+    throw Error('The downloaded Drive file is not a UTF-8 comma-delimited dataset.');
+  }
+}
 const digest = data => createHash('sha256').update(data).digest('hex');
 const sha256 = digest(bytes);
 const ref = process.env.MOODLE_CAPTURE_PROJECT_REF;

@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-- Store original PDFs from linked Drive materials in the private Moodle library (#138).
+- Store original PDFs and CSV datasets from linked Drive materials in the private Moodle library (#138).
 
 - Set Campus Assistant’s Hosted default to GPT-6.1 Terra and show it in the Auto model label (#195).
 

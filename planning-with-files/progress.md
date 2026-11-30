@@ -144,3 +144,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #195: A live development-key GPT-6.1 Terra Hosted session returned HTTP 201 and completed a turn. Eight focused tests passed, including provider model selection, response headers, and the Auto label options.
 
 - #138: Preflight rolled back the Drive PDF migration and verified accepted and rejected source types. Applied the exact migration, uploaded the original 2,566,557-byte shared Operating Systems PDF, and verified hash equality, metadata, and public denial. Repeating through Week 6 reused the same registered object. The signed-in Week 1 activity offered the existing private save control.
+
+- #138: Downloaded the authorized AI materials from their source, imported ten activity details, and read back all ten Postgres rows. Seven PDFs (88 pages) and one CSV passed private byte verification and public denial. Eight PDF pages yielded no extractable text and retain their originals. Verified the bilingual document UI through page 33 and the authenticated CSV save link. Guest asset API returned 401.
