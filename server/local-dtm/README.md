@@ -82,3 +82,5 @@ Migration `20261130180000_moodle_library_quiz_review_summary.sql` exposes only t
 ### Original files linked from Drive
 
 Migration `20261201100000_moodle_drive_pdfs.sql` adds exact, query-free Google Drive PDF preview URLs to the private asset index. The import utility accepts the downloader's existing file after checking its file type, the matching link in the stored course page and the explicitly configured owner email. The owner uses the existing **Save file** control on the Moodle activity. Every activity that points to the same exact URL within the course uses the same stored file. Migration `20261201110000_moodle_drive_csv.sql` also permits UTF-8 CSV datasets using the same owner checks.
+
+Migration `20261201120000_moodle_slides_files.sql` extends the asset index to verified PowerPoint exports from linked Google Slides. The PDF text extraction remains separately available in the course activity’s slide view.
