@@ -45,26 +45,33 @@ const key=(url:string)=>{const u=new URL(url,'https://dtm.stu.edu.tw');u.searchP
 function SavedMoodleFile({asset,title,url}:{asset:ImportedAsset;title:string;url:string}){
  const [status,setStatus]=useState('');
  const [busy,setBusy]=useState(false);
+ const [ready,setReady]=useState<string>();
+ useEffect(()=>{
+  if(!ready)return;
+  const expiry=window.setTimeout(()=>setReady(undefined),35000);
+  return ()=>window.clearTimeout(expiry);
+ },[ready]);
  async function download(){
-  setBusy(true);setStatus('');
+  setBusy(true);setStatus('');setReady(undefined);
   try{
    const client=affairsClient;
    if(!client)throw Error();
    const {data:{session}}=await client.auth.getSession();
    if(!session||!asset.storage_path.startsWith(session.user.id+'/'))throw Error();
-   const {data,error}=await client.storage.from('private-moodle-assets').download(asset.storage_path);
-   if(error||!data)throw Error();
+   const {data,error}=await client.storage.from('private-moodle-assets').createSignedUrl(asset.storage_path,45,{download:asset.filename});
+   if(error||!data?.signedUrl)throw Error();
    const {data:{session:active}}=await client.auth.getSession();
    if(active?.user.id!==session.user.id)throw Error();
-   const objectUrl=URL.createObjectURL(data);
-   const link=document.createElement('a');
-   link.href=objectUrl;link.download=asset.filename;
-   document.body.append(link);link.click();link.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+   const destination=new URL(data.signedUrl);
+   if(destination.origin!==new URL(import.meta.env.VITE_SUPABASE_URL).origin||
+    destination.pathname!=='/storage/v1/object/sign/private-moodle-assets/'+asset.storage_path||
+    !destination.searchParams.get('token'))throw Error();
+   setReady(destination.href);
   }catch{setStatus('The saved download is unavailable.');}
   finally{setBusy(false);}
  }
- return <><button type="button" className="dtm-saved-file" disabled={busy} onClick={()=>void download()}>{busy?'Downloading…':title}</button>
+ return <><button type="button" className="dtm-saved-file" disabled={busy} onClick={()=>void download()}>{busy?'Preparing download…':title}</button>
+  {ready&&<span role="status"> <a href={ready} rel="noreferrer" download={asset.filename}>Save file</a></span>}
   {status&&<span role="status"> {status} <a href={url} target="_blank" rel="noopener noreferrer">Open original file</a></span>}</>;
 }
 function ImportedLink({url,title,courseId,local=false,asset}:{url:string;title:string;courseId:string;local?:boolean;asset?:ImportedAsset}){
@@ -154,6 +161,21 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
    </section>)}
    {page.links.length>0&&<ul>{page.links.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId} asset={assets.get(link.url)}/></li>)}</ul>}
    <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle to reply</a></p>
+  </article>;
+ }
+ const [documentHeader,...documentRows]=page.tables[0]??[];
+ const unit=documentHeader?.[0];
+ const isDocument=page.tables.length===1&&documentRows.length>0&&
+  ((unit==='Page'&&documentHeader[1]==='Document text')||(unit==='Slide'&&documentHeader[1]==='Lesson text'))&&
+  documentRows.every((row,index)=>row.length===2&&row[0]===String(index+1));
+ if(isDocument){
+  return <article className="dtm-imported-assignment" aria-label="Moodle document text">
+   <header><h2>{page.title}</h2><p>{documentRows.length} {unit==='Slide'?'slides':'pages'} of saved text</p></header>
+   {page.links.length>0&&<ul>{page.links.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId} asset={assets.get(link.url)}/></li>)}</ul>}
+   {documentRows.map(([number,body])=><section key={number}>
+    <h3>{unit} {number}</h3>
+    <div className="dtm-imported-text">{body}</div>
+   </section>)}
   </article>;
  }
  const assignmentPage=key(page.url).startsWith('/mod/assign/view.php?');
