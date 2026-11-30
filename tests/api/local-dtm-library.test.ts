@@ -48,11 +48,21 @@ test('local Moodle import persists and isolates callers, upserts, and disables o
  assert.equal(quiz?.releasedScoreText,'8 / 10');
  assert.match(quiz?.url??'',/quiz/);
  assert.equal((await readLibrary(stranger,{view:'quizzes'})).quizCoverage?.total,0);
+ const discussionUrl='https://dtm.stu.edu.tw/mod/forum/discuss.php?d=125';
+ const forumPosts=[{subject:'Class discussion',byline:'Posted Tuesday',body:'Check the examples from class.'}];
+ await importLibrary(owner,{courses:[course],pages:[{...page,url:discussionUrl,activities:[],forumPosts}]});
+ const discussionKey=sourceKey(discussionUrl);
+ assert.deepEqual((await readLibrary(owner,{course_id:'12',page_key:discussionKey})).pages[0].forumPosts,forumPosts);
+ assert.equal((await readLibrary(owner,{course_id:'13',page_key:discussionKey})).pages.length,0);
+ assert.equal((await readLibrary(stranger,{page_key:discussionKey})).pages.length,0);
  process.env.VERCEL='1';assert.equal((await readLibrary(owner)).enabled,false);await assert.rejects(importLibrary(owner,{courses:[course],pages:[page]}),/disabled/);
  }finally{for(const [key,value]of Object.entries({LOCAL_DTM_DATABASE:old.path,LOCAL_DTM_IMPORT_EMAIL:old.email,VERCEL:old.vercel,VERCEL_ENV:old.env})){if(value===undefined)delete process.env[key];else process.env[key]=value;}rmSync(directory,{recursive:true});}
 });
 test('source allowlist rejects credentials, control pages and bad activities',()=>{
  for(const url of ['https://dtm.stu.edu.tw/login/logout.php?sesskey=secret','https://dtm.stu.edu.tw/course/view.php?id=1&token=secret','https://evil.test/course/view.php?id=1','https://u:p@dtm.stu.edu.tw/course/view.php?id=1'])assert.throws(()=>sourceKey(url));
+ assert.throws(()=>sourceKey('/mod/forum/discuss.php?d=125&d=126'));
+ assert.throws(()=>sourceKey('/mod/forum/discuss.php?d=125#p1'));
+ assert.throws(()=>validateImport({courses:[course],pages:[{...page,forumPosts:[]}]}));
  assert.throws(()=>validateImport({courses:[course],pages:[{...page,links:[{title:'Unsafe',url:'javascript:alert(1)'}]}]}));
  assert.throws(()=>validateImport({courses:[course],pages:[{...page,courseId:'99'}]}));
 });
