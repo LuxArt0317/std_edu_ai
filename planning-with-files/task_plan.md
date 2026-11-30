@@ -1673,3 +1673,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Diagnose the live homepage and standard browser icon URL.
 - [x] Restore mirror icon declarations and verify the ICO fallback locally.
 - [ ] Verify the Vercel release on stu.best.
+
+## [Issue #195] Make GPT-6.1 Terra the Hosted chat default
+
+- [x] Verify the provider can complete a Hosted turn with Terra.
+- [x] Set the runtime and Auto display defaults together and run focused checks.
+- [ ] Verify the signed-in Auto flow on stu.best.

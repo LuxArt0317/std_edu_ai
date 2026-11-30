@@ -1,4 +1,4 @@
-import {hostedAssistantHandler} from '../server/hostedCampusAssistant.js';
+import {hostedAssistantHandler,hostedDefaultModel} from '../server/hostedCampusAssistant.js';
 import {withVerifiedChatAccount} from '../server/assistantChatAccess.js';
 import {schoolNewsHandler} from '../server/schoolNews.js';
 import {conversationUpdateHandler} from '../server/conversationUpdates.js';
@@ -10,7 +10,7 @@ export const config = {maxDuration:300};
 type Request=Parameters<typeof handler>[0] & {query?:Record<string,unknown>};
 type Response=Parameters<typeof handler>[1];
 const authenticatedUpdate=withVerifiedChatAccount<Request,Response,unknown>(conversationUpdateHandler);
-const modelOptions=withUserAssistantSettings(handler);
+const modelOptions=withUserAssistantSettings(handler,{defaultModel:hostedDefaultModel});
 
 export default function researchAssistant(request:Request,response:Response){
   if(request.query?.resource==='school-news')return schoolNewsHandler(request,response);

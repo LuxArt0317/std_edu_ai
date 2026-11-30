@@ -4,12 +4,12 @@ const first=value=>Array.isArray(value)?value[0]:value;
 const thinkingLevels=['auto','low','medium','high'];
 
 /** Validate each request independently; model choices never alter global environment. */
-export function withUserAssistantSettings(handler,{catalog=availableAssistantModels,validate=validateAssistantModel}={}){
+export function withUserAssistantSettings(handler,{catalog=availableAssistantModels,validate=validateAssistantModel,defaultModel}={}){
  return async function(request,response,...rest){
   if(request.method==='GET'&&first(request.query?.options)==='1'){
    try{
     const options=await catalog();response.setHeader('Cache-Control','no-store');
-    return response.status(200).json({...options,thinkingLevels});
+    return response.status(200).json({...options,...(defaultModel?{defaultModel}:{}),thinkingLevels});
    }catch{return response.status(503).json({error:'Model choices are temporarily unavailable. You can continue with Auto.'});}
   }
   const model=first(request.headers?.['x-stu-assistant-model'])||'auto';

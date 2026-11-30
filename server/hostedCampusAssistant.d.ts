@@ -1,6 +1,7 @@
 import type {AffairsAccount} from './affairsWorkspace.js';
 import type {VerificationCandidate,VerificationProgress} from './answerVerification.js';
 
+export const hostedDefaultModel: string;
 export function hostedAssistantHandler(request:unknown,response:unknown):Promise<unknown>;
 export function runHostedCampusAgent(question:string,options?:{
   account?:AffairsAccount|null;
