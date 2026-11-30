@@ -99,7 +99,7 @@ try {
     await page.getByRole('button',{name:'清除',exact:true}).click();
     await page.waitForFunction(count=>document.querySelectorAll('.public-contact-table-region tbody tr').length===count,contactDirectory.records.length);
     assert.equal(await page.locator('iframe.stu-assistant-frame').count(),0,'Native page uses its own assistant component');
-    assert.ok(await page.getByRole('button',{name:/Open campus assistant|開啟 AI 校園助理/}).count(),'Native assistant remains available');
+    assert.equal(await page.getByRole('button',{name:/Open campus assistant|開啟 AI 校園助理/}).count(),0,'Guests do not get a chatbot launcher on native pages');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Native phonebook avoids horizontal page overflow');
     assert.deepEqual(errors, []);
     await context.close();
