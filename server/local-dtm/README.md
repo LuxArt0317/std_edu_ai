@@ -43,6 +43,10 @@ Operators can publish an authorized, single-owner SQLite capture with `scripts/p
 
 Use `view=assignments&period=earlier` to read owned earlier terms, sorted newest earlier term first. The newest recognized imported academic term is excluded. Uncaptured submissions remain unknown.
 
+### Imported course participants
+
+The signed-in Participants page reads the instructor name from the owned course metadata. The page also shows the current workspace account. A full university roster requires a separate authorized source import.
+
 ## Persistent Postgres migration
 
 Migration `20261130100000_moodle_library.sql` creates owner-scoped course, activity, page and literal grade-row tables. The service-only seed function writes all four collections in one transaction and refuses a second seed for an initialized owner. Signed-in readers can only select rows owned by that account. Anonymous access and ordinary client writes are denied.
