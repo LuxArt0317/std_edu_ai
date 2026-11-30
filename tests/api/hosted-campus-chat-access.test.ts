@@ -121,7 +121,7 @@ test('the campus model catalog advertises the actual Hosted default',async t=>{
     status(code:number){assert.equal(code,200);return response;},
     json(body:unknown){options=body;},
   };
-  await researchAssistant({method:'GET',query:{options:'1'}},response);
+  await researchAssistant({method:'GET',headers:{},query:{options:'1'}},response);
   assert.equal((options as {defaultModel:string}).defaultModel,'gpt-6.1-terra');
   assert.deepEqual((options as {models:string[]}).models,['gpt-6.2-astra','gpt-6.1-terra']);
 });
