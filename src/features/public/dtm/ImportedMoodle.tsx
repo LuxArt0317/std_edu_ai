@@ -99,6 +99,18 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
   </div>;
  }
  const coursePage=key(page.url).startsWith('/course/view.php');
+ if(page.forumPosts?.length){
+  return <article className="dtm-imported-assignment" aria-label="Moodle discussion">
+   <header><h2>{page.title}</h2></header>
+   {page.forumPosts.map((post,index)=><section key={index}>
+    {post.subject&&<h3>{post.subject}</h3>}
+    {post.byline&&<p>{post.byline}</p>}
+    <div className="dtm-imported-text">{post.body}</div>
+   </section>)}
+   {page.links.length>0&&<ul>{page.links.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId}/></li>)}</ul>}
+   <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle to reply</a></p>
+  </article>;
+ }
  const assignmentPage=key(page.url).startsWith('/mod/assign/view.php?');
  const introduction=page.tables.length?page.text.slice(0,page.text.indexOf(page.tables[0]?.[0]?.[0]||'\0')).trim().split('\n').slice(1).join('\n').trim():'';
  if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} introduction={introduction}/>;

@@ -35,7 +35,12 @@ async function openProductionLibrary(account, owner) {
 }
 const sourceOrigin='https://dtm.stu.edu.tw';
 export function sourceKey(value){
- const u=new URL(value,sourceOrigin);if(u.origin!==sourceOrigin||u.username||u.password||u.hash||[...u.searchParams.keys()].some(k=>!['id','categoryid','page','browse'].includes(k)))throw Error('Unsupported Moodle source address.');
+ const u=new URL(value,sourceOrigin);
+ if(u.pathname==='/mod/forum/discuss.php'){
+  if(u.origin!==sourceOrigin||u.username||u.password||u.hash||!/^\?d=\d{1,12}$/u.test(u.search))throw Error('Unsupported Moodle discussion address.');
+  return u.pathname+u.search;
+ }
+ if(u.origin!==sourceOrigin||u.username||u.password||u.hash||[...u.searchParams.keys()].some(k=>!['id','categoryid','page','browse'].includes(k)))throw Error('Unsupported Moodle source address.');
  if(!/^\/$|^\/my\/$|^\/course\/(?:view|index)\.php$|^\/mod\/(?:assign|url|page|resource|folder|quiz|forum|workshop)\/view\.php$|^\/grade\/report\/(?:user|overview)\/index\.php$/.test(u.pathname))throw Error('Unsupported Moodle page.');
  u.searchParams.sort();return u.pathname+u.search;
 }
@@ -60,6 +65,8 @@ export function validateImport(input){
  if(!input||!Array.isArray(input.courses)||!Array.isArray(input.pages)||input.courses.length>500||input.pages.length>5000||JSON.stringify(input).length>12_000_000)throw Error('Invalid or oversized Moodle import.');
  const ids=new Set();for(const c of input.courses){if(!/^\d{1,12}$/.test(c.id)||ids.has(c.id)||!['title','term','code','instructor'].every(k=>str(c[k],1000)))throw Error('Invalid course metadata.');ids.add(c.id);}
  const keys=new Set();for(const p of input.pages){const key=sourceKey(p.url);if(keys.has(key)||!str(p.title,2000)||!str(p.text)||!Array.isArray(p.tables)||!Array.isArray(p.links)||!Array.isArray(p.activities)||p.courseId&&!ids.has(p.courseId))throw Error('Invalid source page.');keys.add(key);
+ if(p.forumPosts!==undefined&&(!key.startsWith('/mod/forum/discuss.php?')||!Array.isArray(p.forumPosts)||p.forumPosts.length>500||
+    p.forumPosts.some(post=>!post||!str(post.subject,2000)||!str(post.byline,2000)||!str(post.body,50000)||!post.body.trim())))throw Error('Invalid forum posts.');
  if(p.links.length>2000||p.activities.length>1000||p.tables.length>50)throw Error('Page exceeds import limits.');
  for(const l of p.links){if(!str(l.title,4000)||!str(l.url,10000))throw Error('Invalid source link.');const u=new URL(l.url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||/sesskey|token|password|authkey/i.test(u.search))throw Error('Credential-bearing links are not imported.');}
  for(const a of p.activities){if(!/^module-\d{1,12}$/.test(a.id)||!['title','section','kind','description','availability'].every(k=>str(a[k],10000))||a.url!==null&&sourceKey(a.url).length>1000)throw Error('Invalid source activity.');}
@@ -235,7 +242,7 @@ async function readPostgresLibrary(account,query,offset) {
  const response=await fetch(origin+'/rest/v1/rpc/read_moodle_library',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(remaining),
   headers:{apikey:account.key,Authorization:'Bearer '+account.token,'Content-Type':'application/json'},
-  body:JSON.stringify({p_view:query.view??'',p_course:query.course_id??null,p_page:page,p_terms:terms}),
+  body:JSON.stringify({p_view:query.view??'content-v2',p_course:query.course_id??null,p_page:page,p_terms:terms}),
  });
  if(!response.ok)throw Error('The Moodle database did not respond.');
  const data=await response.json();
