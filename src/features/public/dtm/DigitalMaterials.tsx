@@ -318,7 +318,7 @@ function SignedInWorkspace({userId,route,t,hash,displayName,creatingCourse,onCre
           :route.mode==='quizzes'?<ImportedQuizzes key={userId+':all'} userId={userId} t={t}/>
           :importedCourse&&route.quizzes?<ImportedQuizzes key={userId+':'+importedCourse.id} userId={userId} courseId={importedCourse.id.slice(7)} t={t}/>
           :importedCourse&&route.participants?<ImportedParticipants course={importedCourse} displayName={snapshot?.profile.displayName||displayName} t={t}/>
-          :importedCourse?<DtmImportedCourse userId={userId} courseId={importedCourse.id.slice(7)} view={route.view}/>
+          :importedCourse?<DtmImportedCourse userId={userId} courseId={importedCourse.id.slice(7)} view={route.view} t={t}/>
           :route.materialId?exactResource.loading?<p role="status">{t('載入教材中…','Loading material…')}</p>
             :exactResource.failed?<div role="alert" className="dtm-error">{t('無法載入教材。請重試。','Could not load this material. Please retry.')} <Button size="sm" variant="outline" onClick={exactResource.retry}>{t('重試','Retry')}</Button></div>
             :material?<DtmCourseResource material={material} t={t}/>:<div className="dtm-card"><h2>{t('找不到教材','Material unavailable')}</h2><Link to={selected?courseHref(selected.id):'/dtm/dashboard'}>{t('返回課程','Back to course')}</Link></div>
