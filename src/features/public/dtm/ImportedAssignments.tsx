@@ -1,28 +1,11 @@
-import {useEffect,useState} from 'react';
 import {Link} from 'react-router';
 import {Button} from '@/components/ui/button';
-import type {ImportedLibrary} from '../../../../server/local-dtm/store.js';
-import {requestImportedMoodle} from './ImportedMoodle';
+import {useImportedActivityPage} from './useImportedActivityPage';
 import {termLabel,type DtmTranslate} from './locale';
 
 export function ImportedAssignments({userId,courseId,t}:{userId:string;courseId?:string;t:DtmTranslate}){
- const [offset,setOffset]=useState(0);
- const [retry,setRetry]=useState(0);
- const [result,setResult]=useState<{userId:string;path:string;retry:number;data?:ImportedLibrary}>();
- const params=new URLSearchParams({scope:'dtm-library',view:'assignments',offset:String(offset)});
- if(courseId)params.set('course_id',courseId);
- const path='/api/affairs-data?'+params;
- useEffect(()=>{
-  const controller=new AbortController();
-  void requestImportedMoodle(userId,path,controller.signal).then(data=>{
-   if(!controller.signal.aborted)setResult({userId,path,retry,data});
-  }).catch(()=>{
-   if(!controller.signal.aborted)setResult({userId,path,retry});
-  });
-  return ()=>controller.abort();
- },[userId,path,retry]);
- const current=result?.userId===userId&&result.path===path&&result.retry===retry?result:undefined;
- const rows=current?.data?.assignments??[],coverage=current?.data?.assignmentCoverage,pagination=current?.data?.assignmentPage;
+ const {data,loading,offset,setOffset,retry}=useImportedActivityPage(userId,'assignments',courseId);
+ const rows=data?.assignments??[],coverage=data?.assignmentCoverage,pagination=data?.assignmentPage;
  const title=courseId?t('課程作業','Course assignments'):t('我的作業','My assignments');
  const statuses={submitted:t('已繳交','Submitted'),not_submitted:t('未繳交','Not submitted'),
   draft:t('草稿','Draft'),not_required:t('不需繳交','No submission required'),unknown:t('未知','Unknown')};
@@ -31,9 +14,9 @@ export function ImportedAssignments({userId,courseId,t}:{userId:string;courseId?
    {t('狀態與截止日期依儲存時的 Moodle 紀錄。','Statuses and due dates come from the saved Moodle records.')}
    {' '}{t('未知的狀態需要向課程確認。','Check the course for assignments with unknown status.')}
   </p>}</header>
-  {!current?<p role="status">{t('載入作業中…','Loading assignments…')}</p>
+  {loading?<p role="status">{t('載入作業中…','Loading assignments…')}</p>
    :!coverage||!pagination?<div role="alert">
-    {t('目前無法載入作業。','Assignments could not be loaded.')} <Button size="sm" variant="outline" onClick={()=>setRetry(value=>value+1)}>{t('重試','Retry')}</Button>
+    {t('目前無法載入作業。','Assignments could not be loaded.')} <Button size="sm" variant="outline" onClick={retry}>{t('重試','Retry')}</Button>
    </div>
    :coverage.total===0?<p>{t('此範圍內沒有已儲存的作業連結。','There are no saved assignment links in this view.')}</p>
    :<section>

@@ -176,6 +176,9 @@ function quizView(db, owner, courses, offset, query, records) {
    const tables = page?.tables ?? [];
    const setting = labels => tables.flat().find(row => row.length === 2 &&
      labels.includes(row[0]?.trim().toLowerCase()))?.[1]?.trim() || null;
+   const reviewSetting = labels => page?.quizReview?.summary.find(row =>
+     labels.includes(row[0]?.trim().toLowerCase()))?.[1]?.trim() || null;
+   const url = page ? '/dtm/course/import-'+courseId+'?source='+encodeURIComponent(sourceKey) : null;
    // Preserve explicit labels. Never infer an attempt from a listing or grade.
    return {
      courseId, courseTitle:selected.get(courseId).title, term:selected.get(courseId).term,
@@ -184,9 +187,12 @@ function quizView(db, owner, courses, offset, query, records) {
      closesText:setting(['closes','close time','結束時間','關閉時間']),
      attemptsAllowedText:setting(['attempts allowed','允許作答次數','允許作答的次數']),
      attemptsRemainingText:setting(['attempts remaining','剩餘作答次數']),
-     attemptStatusText:setting(['attempt status','作答狀態','嘗試狀態']),
+     attemptStatusText:setting(['attempt status','作答狀態','嘗試狀態']) ??
+       reviewSetting(['state','status','attempt status','作答狀態']),
      releasedScoreText:setting(['final grade','highest grade','最高成績','最終成績']),
-     url:page ? '/dtm/course/import-'+courseId+'?source='+encodeURIComponent(sourceKey) : null,
+     reviewScoreText:reviewSetting(['score','marks','grade','分數','成績']),
+     url,
+     reviewUrl:url&&page?.quizReview ? url+'&review=1' : null,
      sourceUrl:sourceKey ? sourceOrigin+sourceKey : null,
    };
  });
