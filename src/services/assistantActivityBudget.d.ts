@@ -7,4 +7,4 @@ export type BoundedAssistantProgress={kind:string;label:string;detail:string;sta
 export function boundedAssistantActivity(current?:unknown,incoming?:unknown,options?:{budget?:number}):BoundedAssistantProgress[];
 /** Final-snapshot replay in canonical order, retaining streamed-only activity. */
 export function reconcileAssistantActivity(current?:unknown,finalSnapshot?:unknown,options?:{budget?:number}):BoundedAssistantProgress[];
-export function boundedConversationMessages<T extends {role:string}>(messages:T[],options?:{budget?:number}):T[];
+export function boundedConversationMessages<T extends {role:string}>(messages:T[],options?:{budget?:number;preserveAll?:boolean}):T[];

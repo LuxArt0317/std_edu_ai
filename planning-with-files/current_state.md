@@ -229,3 +229,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #189: Campus chat defaults to Hosted Agents on the feature branch. Chat and commentary require a verified School Affairs session. Local provider smoke and authenticated route fixtures passed. No production rollout in this change.
 
 - #189: Also verified a live Hosted response through the signed-in local browser and a separate signed-out browser origin with a sign-in link and no composer. The four HTTP routes returned 401 anonymously. Runtime packaging, TypeScript and both runtime lints passed.
+
+- #191: Removed fixed Hosted chat quotas. Hosted uses OpenAI subagent defaults and a 280-second app budget within 300-second hosting configurations. The conversation migration passed a local PostgreSQL fixture. Production migration and rollout have not run.

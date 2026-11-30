@@ -73,3 +73,37 @@ test('only a verified School Affairs session can start Hosted Agents with recent
   assert.equal(invalid.status,400);
   assert.equal(calls,3);
 });
+
+test('Hosted history and saved conversations can retain more than 24 messages',async()=>{
+  const {hostedHistory}=await import('../../src/services/hostedChatLimits.js');
+  const {sanitizeStoredConversation}=await import('../../server/assistantConversationData.js');
+  const rows=Array.from({length:50},(_,index)=>({id:String(index),role:index%2?'assistant':'user',content:'chat history '.repeat(200)}));
+  assert.equal(hostedHistory(rows).length,50);
+  assert.equal(sanitizeStoredConversation(rows).length,50);
+  assert.equal(hostedHistory(rows,3_000)[0]?.content,rows.at(-1)?.content);
+});
+
+test('Hosted processes more than 40 distinct tool calls in one batch',async()=>{
+  const {runHostedCampusAgent}=await import('../../server/hostedCampusAssistant.js');
+  const events=(items:unknown[])=>items.map(item=>'data: '+JSON.stringify(item)+'\n\n').join('');
+  const calls=Array.from({length:43},(_,i)=>({type:'function_call',turn_id:'turn-fixture',call_id:String(i),name:'describe_campus_api',arguments:{operation_id:'affairs-data.get'}}));
+  let submitted=0;
+  const fetchSession=async (target:RequestInfo|URL,init?:RequestInit)=>{
+    if(String(target).endsWith('/events')){
+      const results=JSON.parse(String(init?.body)).events;
+      assert.ok(results.every((result:{success:boolean})=>result.success));
+      submitted=results.length;
+      return Response.json({});
+    }
+    const agent=JSON.parse(String(init?.body)).agent;
+    assert.deepEqual(agent.multi_agent,{enabled:true});
+    return new Response(events([
+      {type:'agent.session.requires_action',session:{id:'fixture-session',required_actions:calls}},
+      {type:'agent.session.turn.output_text.delta',delta:'Done.'},
+      {type:'agent.session.turn.completed'},
+    ]));
+  };
+  const result=await runHostedCampusAgent('Check my school records.',{apiKey:'fixture-only',account:{user:{id:'fixture-student'},url:accountOrigin,key:'fixture',token:fixtureToken},fetchSession});
+  assert.equal(result.status,'answered');
+  assert.equal(submitted,calls.length);
+});

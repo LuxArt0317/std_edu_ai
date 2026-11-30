@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Remove fixed Hosted chat tool, rate, prompt, attachment-count, queue, and history-count limits and give turns the available hosting window (#191).
+
 - Use Hosted OpenAI Agents as the only campus chat workflow and require School Affairs sign-in for chat and conversation updates (#189).
 
 - List imported Moodle quizzes by course and link saved attempts to their reviews (#138).

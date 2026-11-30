@@ -134,3 +134,7 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #189: Signed-in browser sent a short identity question through the default Hosted workflow. A separate guest browser origin had zero composers and the login return link. Confirmed 401 on both chat workflows, public research chat and commentary. Ran eight focused tests and JavaScript-only packaging checks.
 
 - #189: Removed the workflow switch and routed all live chatbot endpoints and Answer Lab to Hosted Agents, including image processing. Updated the accessibility suite to verify both the guest gate and the authenticated chat UI.
+
+- #191: Verified 43 Hosted tool calls in a model fixture and 51 saved messages in PostgreSQL. The migration retains owner and version checks. Production-specific database plan could not run with the locally available environment because it lacks the database connection or service key.
+
+- #191: Read-only production dry run confirmed the client database and selected only migration 20261201090000. Verified the existing conversation check and protected save procedure match the migration prerequisites.

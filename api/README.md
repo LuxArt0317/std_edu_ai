@@ -186,3 +186,5 @@ The application view documents direct HTTP endpoints and allows trying GET reque
 ### Campus chat access
 
 The website uses Hosted OpenAI Agents through `POST /api/affairs-assistant`. The campus chat and conversation-update endpoints require a verified School Affairs Google bearer session before model work. Public school news and the model options catalog remain available.
+
+Hosted chat runs within a 300-second Vercel function window and uses a 280-second application deadline so it can report failures before the platform disconnects. OpenAI request size and per-image field limits still apply. The old general assistant budget setting applies to the legacy research code, not Hosted chat.

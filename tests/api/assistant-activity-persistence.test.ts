@@ -32,8 +32,10 @@ test('authenticated persistence sends all normal activity steps and rejects over
     assert.equal((await call('POST',{id,title:'Records',version:0,messages:messages()})).status,200);
     const read=await call('GET');assert.equal(read.status,200);assert.deepEqual(read.value.messages[1].activity,steps);assert.equal(read.value.messages[1].acknowledgment,'Let me check that for you.');
     assert.deepEqual(read.value.messages[1].result.verification,{status:'verified',attempts:3});
-    assert.equal((await call('POST',{id,title:'Records',version:1,messages:[{id:'u',role:'user',content:'課'.repeat(65000)}]})).status,400);
-    assert.equal(writes,1);
+    assert.equal((await call('POST',{id,title:'Records',version:1,messages:[{id:'u',role:'user',content:'課'.repeat(65000)}]})).status,200);
+    assert.equal(stored[0].content.length,65000);
+    assert.equal((await call('POST',{id,title:'Records',version:2,messages:[{id:'u',role:'user',content:'課'.repeat(1_340_000)}]})).status,400);
+    assert.equal(writes,2);
   }finally{globalThis.fetch=savedFetch;if(urlKey===undefined)delete process.env.VITE_SUPABASE_URL;else process.env.VITE_SUPABASE_URL=urlKey;if(publicKey===undefined)delete process.env.VITE_SUPABASE_PUBLISHABLE_KEY;else process.env.VITE_SUPABASE_PUBLISHABLE_KEY=publicKey;}
 });
 

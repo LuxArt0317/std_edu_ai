@@ -6,7 +6,7 @@ import handler from "../server/researchAssistantHandler.js";
 import {withUserAssistantSettings} from '../server/assistantUserSettings.js';
 
 export {createResearchAssistantHandler,detectEvidenceConflict} from "../server/researchAssistantHandler.js";
-export const config = {maxDuration:120};
+export const config = {maxDuration:300};
 type Request=Parameters<typeof handler>[0] & {query?:Record<string,unknown>};
 type Response=Parameters<typeof handler>[1];
 const authenticatedUpdate=withVerifiedChatAccount<Request,Response,unknown>(conversationUpdateHandler);

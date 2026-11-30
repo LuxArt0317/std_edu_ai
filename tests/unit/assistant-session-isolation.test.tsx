@@ -32,7 +32,7 @@ function Harness({scope}:{scope:string}){
 const simple=(label:string):AssistantMessage[]=>[{id:'u-'+label,role:'user',content:label},{id:'a-'+label,role:'assistant',content:'Answer '+label}];
 const oversized=():AssistantMessage[]=>[
   {id:'oversized-user',role:'user',content:'Keep my complete conversation'},
-  ...Array.from({length:25},(_,index)=>({id:'oversized-'+index,role:'assistant' as const,content:'Unsaved continuation '+index})),
+  ...Array.from({length:25},(_,index)=>({id:'oversized-'+index,role:'assistant' as const,content:'Unsaved continuation '+index+'x'.repeat(161_000)})),
 ];
 function transport(failedIds=new Set<string>()){
   const writes:Array<{id:string;title:string;version:number;messages:AssistantMessage[]}>=[];
