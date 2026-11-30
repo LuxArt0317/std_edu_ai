@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Show the Moodle workshop phase planner, project instructions and saved submission link (#138).
+
 - Open completed Moodle quiz reviews from owned course activity pages (#138).
 
 - Recheck source coverage when general account discovery stops on an empty view (#165).

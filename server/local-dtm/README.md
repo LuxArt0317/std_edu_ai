@@ -62,3 +62,7 @@ For a complete migration, verify each discovered activity destination, its title
 ### Completed quiz reviews
 
 An owned quiz activity can carry a structured completed attempt review. Open **Review completed attempt** on the quiz page to see its saved summary, questions, responses and feedback. Download privately imported question images from their question. Images with only a source link still open in university Moodle. This view reads the existing quiz record under the same owner policy. Starting or submitting a new attempt remains a separate workflow.
+
+### Workshop planner
+
+The captured workshop details render the five source phases, the phase marked current at capture, project instructions, and the observed link to the student submission. When the source stopped at a submission error, the page reports that the summary is unavailable. The course page does not infer submission or peer assessment permissions from the planner.

@@ -4,6 +4,7 @@ import {ImportedMoodleReplies} from './ImportedMoodleReplies';
 import {ImportedMoodleSubmission} from './ImportedMoodleSubmission';
 import {affairsClient} from '../affairs/authClient';
 import type {ImportedAsset,ImportedLibrary,ImportedPage} from '../../../../server/local-dtm/store.js';
+import {readWorkshopPlanner} from '../../../../server/local-dtm/workshop.js';
 
 async function request(userId:string,path:string,signal?:AbortSignal,body?:string):Promise<ImportedLibrary>{
  const {data,error}=await affairsClient!.auth.getSession();if(error||data.session?.user.id!==userId)throw Error('Sign in again.');
@@ -170,6 +171,33 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
     {question.feedback&&<><h4>Feedback</h4><div className="dtm-imported-text">{question.feedback}</div></>}
    </section>)}
    <p><a href={review.url} target="_blank" rel="noopener noreferrer">Open original Moodle review</a></p>
+  </article>;
+ }
+ const workshop=wanted.startsWith('/mod/workshop/view.php?')?readWorkshopPlanner(page.text):null;
+ if(workshop){
+  const links=page.links.filter(link=>key(link.url)!==wanted);
+  return <article className="dtm-imported-assignment" aria-label="Moodle workshop">
+   <header><h2>{page.title}</h2>
+    {page.capturedAt&&<p>Saved Moodle view · <time dateTime={page.capturedAt}>{page.capturedAt.slice(0,10)}</time></p>}
+   </header>
+   <section aria-labelledby="dtm-workshop-phases">
+    <h3 id="dtm-workshop-phases">Workshop phases</h3>
+    <ol>{workshop.phases.map(phase=><li key={phase.label} aria-current={phase.current?'step':undefined}>
+     <strong>{phase.label}</strong>{phase.current&&<span> · Current at capture</span>}
+     {phase.details.length>0&&<ul>{phase.details.map((detail,index)=><li key={index}>{detail}</li>)}</ul>}
+    </li>)}</ol>
+   </section>
+   {workshop.instructions.length>0&&<section>
+    <h3>Project instructions</h3>
+    <div className="dtm-imported-text">{workshop.instructions.join('\n\n')}</div>
+   </section>}
+   <section>
+    <h3>Your submission</h3>
+    {workshop.submission.length>0&&<div className="dtm-imported-text">{workshop.submission.join('\n\n')}</div>}
+    {workshop.submissionUnavailable&&<p>The university page could not load the submission summary when saved.</p>}
+    {links.length>0&&<ul>{links.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId} asset={assets.get(link.url)}/></li>)}</ul>}
+    <p><a href={page.url} target="_blank" rel="noopener noreferrer">Open university workshop</a></p>
+   </section>
   </article>;
  }
  const reviewImages=new Set(page.quizReview?.questions.flatMap(question=>question.images.map(image=>image.url)));
