@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import {deploymentEnvironment} from '../../scripts/deployment-env.mjs';
 import dataHandler from '../../api/affairs-data.ts';
 import managerHandler from '../../api/affairs-manage.ts';
-import assistantHandler from '../../api/affairs-assistant.ts';
+import {originalAffairsAssistant as assistantHandler} from '../../api/affairs-assistant.ts';
 
 // Applied-schema checks only. Every mutation is restricted to exact generated fixtures.
 process.umask(0o077);

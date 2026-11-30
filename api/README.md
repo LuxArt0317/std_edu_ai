@@ -185,4 +185,4 @@ The application view documents direct HTTP endpoints and allows trying GET reque
 
 ### Campus chat access
 
-The website defaults to `POST /api/affairs-assistant?workflow=hosted`. Hosted, original campus chat, and conversation-update requests require a verified School Affairs Google bearer session before model work. Public school news and the model options catalog remain available.
+The website uses Hosted OpenAI Agents through `POST /api/affairs-assistant`. The campus chat and conversation-update endpoints require a verified School Affairs Google bearer session before model work. Public school news and the model options catalog remain available.

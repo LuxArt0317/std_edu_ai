@@ -74,7 +74,6 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   const runningRef=useRef(false);
   const {messages,setMessages}=sessions;
   const commands=useAssistantCommands(query,setQuery);
-  const [workflow,setWorkflow]=useState<'hosted'|'original'>('hosted');
   const latestUser=messages.filter(message=>message.role==='user').at(-1)?.content||'';
   const english=assistantLanguage(latestUser,messages)==='en';
   const viewport = useRef<HTMLDivElement>(null),
@@ -184,7 +183,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
         }
         setMessages(old=>old.map(item=>item.id===answerId?{...item,activity:mergeAssistantActivity(item.activity,[step])}:item));
       };
-      const result = await askWebsiteAssistant({userId:user?.id,conversationId:sessions.active?.id,question,history:messages.filter(m=>m.phase!=='working'),signal:controller.signal,images:attached,route,onProgress,preferences:commands.preferences,workflow});
+      const result = await askWebsiteAssistant({userId:user?.id,conversationId:sessions.active?.id,question,history:messages.filter(m=>m.phase!=='working'),signal:controller.signal,images:attached,route,onProgress,preferences:commands.preferences});
       if (request === sequence.current && !controller.signal.aborted){
         setAwaitingReply(result.status==='clarification');
         setMessages(old=>old.map(item=>item.id===answerId?{...item,phase:'complete',content:result.answer,result,activity:finishAssistantActivity(mergeFinalAssistantActivity(item.activity,result.activity))}:item));
@@ -203,8 +202,8 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     const next = [...images];
     for (const file of Array.from(files)) {
       if (next.length >= 2) { setError("Attach up to two images per message."); break; }
-      if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 1_500_000 || file.size < 32) {
-        setError("Use PNG, JPEG or WebP images under 1.5 MB each."); continue;
+      if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 750_000 || file.size < 32) {
+        setError("Use PNG, JPEG or WebP images up to 750 KB each."); continue;
       }
       try {
         const dataUrl = await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Image could not be read"));reader.readAsDataURL(file);});
@@ -380,9 +379,6 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
                 <div className="px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {user?.email || "School Affairs account"}
                 </div>
-                <DropdownMenuItem disabled={busy||queued.length>0} onSelect={()=>setWorkflow(workflow==='hosted'?'original':'hosted')}>
-                  {workflow==='hosted'?'Switch to original workflow':'Switch to Hosted OpenAI Agents'}
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>void (async()=>{
                   sequence.current++;pending.current?.abort();pendingAction.current?.abort();queueRef.current=[];setQueued([]);runningRef.current=false;setAwaitingReply(false);setBusy(false);setActionBusy(null);
                   try{await signOutAffairs();}catch(reason){setError(reason instanceof Error?reason.message:'Sign out failed.');}

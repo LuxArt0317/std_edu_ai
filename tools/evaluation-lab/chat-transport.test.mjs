@@ -17,11 +17,11 @@ test('unacknowledged model selection fails visibly',async()=>{
  await assert.rejects(()=>transport.fetch('/api/research-assistant'),/acknowledge/);
 });
 
-test('hosted Answer Lab forwards the website workflow selection',async()=>{
+test('hosted Answer Lab uses its authenticated account adapter',async()=>{
   const transport=createLabChatTransport({model:'gpt-a',reasoning:'low',hosted:true,authorization:'Bearer test-only',fetcher:async(path,init)=>{
-    assert.equal(path,'/api/affairs-data?resource=evaluation-lab&op=run-account&workflow=hosted');
+    assert.equal(path,'/api/affairs-data?resource=evaluation-lab&op=run-account');
     assert.equal(init.headers.get('Authorization'),'Bearer test-only');
     return new Response('{}',{headers:{'X-STU-Evaluation-Model':'gpt-a'}});
   }});
-  await transport.fetch('/api/affairs-assistant?workflow=hosted',{method:'POST'});
+  await transport.fetch('/api/affairs-assistant',{method:'POST'});
 });

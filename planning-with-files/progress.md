@@ -132,3 +132,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #189: Added the Hosted default and required server-side session checks. Verified four anonymous route variants returned HTTP 401, an invalid token was rejected, and a valid fixture passed bounded conversation context to Hosted Agents. Live provider answered an identity smoke question.
 
 - #189: Signed-in browser sent a short identity question through the default Hosted workflow. A separate guest browser origin had zero composers and the login return link. Confirmed 401 on both chat workflows, public research chat and commentary. Ran eight focused tests and JavaScript-only packaging checks.
+
+- #189: Removed the workflow switch and routed all live chatbot endpoints and Answer Lab to Hosted Agents, including image processing. Updated the accessibility suite to verify both the guest gate and the authenticated chat UI.

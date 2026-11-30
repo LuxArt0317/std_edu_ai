@@ -1658,6 +1658,6 @@ All53question quality goal remains open; this release does not claim full privat
 ## [Issue #189] Authenticate campus chat and default to Hosted Agents
 
 - [x] Require verified School Affairs sessions for chat and commentary.
-- [x] Send ordinary chat turns to Hosted Agents with bounded recent context. Retain the original workflow for attachments, memory, and reviewed actions.
+- [x] Use Hosted Agents for chat and attachments. Keep account memory controls on the authenticated account service.
 - [x] Verify guest denial, signed-in routing, TypeScript and live provider availability.
 - [ ] Verify the deployed browser flow before a production rollout.

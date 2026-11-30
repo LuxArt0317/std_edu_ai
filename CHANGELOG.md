@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-- Default campus chat to Hosted OpenAI Agents and require School Affairs sign-in for chat and conversation updates (#189).
+- Use Hosted OpenAI Agents as the only campus chat workflow and require School Affairs sign-in for chat and conversation updates (#189).
 
 - List imported Moodle quizzes by course and link saved attempts to their reviews (#138).
 

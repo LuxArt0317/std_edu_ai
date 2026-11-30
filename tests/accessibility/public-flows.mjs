@@ -17,7 +17,7 @@ const places=[{id:"00000000-0000-4000-8000-000000000201",code:"LIB",name_zh:"圖
 function json(route,payload,status=200){return route.fulfill({status,contentType:"application/json",body:JSON.stringify(payload)});}
 async function installPublicFixtures(page){
   let enrolled=false;
-  await page.route("**/api/research-assistant",route=>json(route,route.request().postDataJSON()?.question?.includes('STU registrar')
+  await page.route("**/api/affairs-assistant",route=>json(route,route.request().postDataJSON()?.question?.includes('STU registrar')
     ? {answer:"The registrar office is listed in the STU directory.\n\n[Registrar office](https://reg.aca.stu.edu.tw/contact/)",status:"answered",citations:[{chunkId:"web:official-contact",claim:"Live web source; not a reviewed knowledge-base document.",title:"Registrar office",sourceName:"STU official website · Live web",url:"https://reg.aca.stu.edu.tw/contact/",locator:null,effectiveAt:null,reviewedAt:null,origin:"web"}],suggestedQuestions:["How do I contact admissions?"],grounding:{source:"web",webSearched:true,officialOnly:true}}
     : {answer:"招生資訊請參閱[校方招生頁面](https://www.stu.edu.tw/)。",status:"answered",citations:[{chunkId:"official-admissions",claim:"Use the official admissions page.",title:"招生資訊",sourceName:"STU official website",url:"https://www.stu.edu.tw/",locator:"招生專區",effectiveAt:"2026-07-01T00:00:00.000Z",reviewedAt:"2026-07-01T00:00:00.000Z"}],suggestedQuestions:[],feedback:{token:"f".repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString()}}));
   await page.route("**/api/research-feedback",route=>json(route,{status:"recorded"}));
@@ -63,6 +63,18 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce",locale:"zh-TW"});
   const page=await context.newPage();
   await installPublicFixtures(page);
+
+  await fresh(page,"/campus-assistant");
+  await page.getByRole("link",{name:"Sign in to use the campus assistant"}).waitFor();
+  if(await page.getByRole("textbox",{name:"Your question"}).count())throw Error("Guest chat composer is visible");
+  await axeEvidence(page,"assistant-sign-in");
+  const user={id:"00000000-0000-4000-8000-000000000301",email:"qa@example.invalid",aud:"authenticated",role:"authenticated",app_metadata:{provider:"google"},identities:[{provider:"google"}]};
+  await page.route("**/auth/v1/user",route=>json(route,user));
+  await page.route("**/api/affairs-conversations**",route=>route.request().method()==="GET"?json(route,{conversations:[]}):json(route,{},409));
+  await page.evaluate(account=>localStorage.setItem("stu-school-affairs-auth",JSON.stringify({
+    access_token:"header.payload.signature",refresh_token:"browser-fixture-refresh",
+    expires_at:Math.round(Date.now()/1000)+3600,token_type:"bearer",user:account
+  })),user);
 
   await fresh(page,"/campus-assistant");await page.getByRole("heading",{name:"Campus assistant",exact:true}).waitFor();await axeEvidence(page,"assistant-open");
   await page.getByPlaceholder("Ask a school question…").fill("招生資訊在哪裡？");await page.getByRole("button",{name:"Send",exact:true}).click();await page.getByRole("link",{name:"校方招生頁面"}).waitFor();await page.getByRole("heading",{name:"校園助理",exact:true}).waitFor();await axeEvidence(page,"assistant-citation-feedback",['[role="log"][aria-live="polite"]']);

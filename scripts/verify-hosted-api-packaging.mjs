@@ -55,9 +55,9 @@ try{
   await handler({method:'POST',headers:{authorization:'Bearer '+ 'fixture'.repeat(8),'x-stu-evaluation-model':'gpt-6-luna'},
     query:{resource:'evaluation-lab',op:'run-account'},body:{question:''}},response);
   assert.equal(status,400,JSON.stringify(body));
-  assert.match(body.error,/Provide a question/u);
+  assert.match(body.error,/Enter a chat question/u);
   assert.ok(observed.some(url=>url.endsWith('/rpc/evaluation_lab_access')));
-  assert.equal(observed.length,3);
+  assert.equal(observed.length,4);
   // Exercise the generic tool's real handler loader with every TypeScript source absent.
   const apiTools=await import(pathToFileURL(path.join(temporary,'server/applicationApiTools.js')).href);
   const apiCatalog=await import(pathToFileURL(path.join(temporary,'server/applicationApiCatalog.generated.js')).href);

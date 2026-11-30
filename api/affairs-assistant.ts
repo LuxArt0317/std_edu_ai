@@ -1249,9 +1249,5 @@ return async function handler(request:ApiRequest,response:ApiResponse) {
 };
 }
 
-const originalAssistant=withUserAssistantSettings(createAffairsAssistantHandler());
-export default function affairsAssistant(request:ApiRequest & {query?:Record<string,unknown>},response:ApiResponse){
-  return request.query?.workflow==='hosted'
-    ? hostedAssistantHandler(request,response)
-    : originalAssistant(request,response);
-}
+export const originalAffairsAssistant=withUserAssistantSettings(createAffairsAssistantHandler());
+export default hostedAssistantHandler;
