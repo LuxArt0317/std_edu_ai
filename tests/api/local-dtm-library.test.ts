@@ -40,8 +40,12 @@ test('local Moodle import persists and isolates callers, upserts, and disables o
  const uncapturedQuiz=(await readLibrary(owner,{view:'quizzes'})).quizzes?.[0];
  assert.equal(uncapturedQuiz?.detailAvailable,false);
  assert.equal(uncapturedQuiz?.attemptStatusText,null);
- await importLibrary(owner,{courses:[course],pages:[{...page,url:quizUrl,activities:[],
-   tables:[[['Attempt status','Finished'],['Attempts remaining','0'],['Final grade','8 / 10']]]}]});
+ const quizReview={url:'https://dtm.stu.edu.tw/mod/quiz/review.php?attempt=5678',summary:[['State','Finished']],
+   questions:[{number:'1',status:'Finished',prompt:'Explain a primary key.',response:'Identifies a row.',feedback:'Correct.',
+     images:[{url:'https://dtm.stu.edu.tw/pluginfile.php/123/question/questiontext/5678/1/example.png',alt:'Schema'}]}]};
+ const quizPage={...page,url:quizUrl,activities:[],quizReview,
+   tables:[[['Attempt status','Finished'],['Attempts remaining','0'],['Final grade','8 / 10']]]};
+ await importLibrary(owner,{courses:[course],pages:[quizPage]});
  const quiz=(await readLibrary(owner,{view:'quizzes',course_id:'12'})).quizzes?.[0];
  assert.equal(quiz?.attemptStatusText,'Finished');
  assert.equal(quiz?.attemptsRemainingText,'0');
@@ -55,6 +59,14 @@ test('local Moodle import persists and isolates callers, upserts, and disables o
  assert.deepEqual((await readLibrary(owner,{course_id:'12',page_key:discussionKey})).pages[0].forumPosts,forumPosts);
  assert.equal((await readLibrary(owner,{course_id:'13',page_key:discussionKey})).pages.length,0);
  assert.equal((await readLibrary(stranger,{page_key:discussionKey})).pages.length,0);
+ const quizKey=sourceKey(quizUrl);
+ assert.deepEqual((await readLibrary(owner,{course_id:'12',page_key:quizKey})).pages[0].quizReview,quizReview);
+ assert.equal((await readLibrary(stranger,{course_id:'12',page_key:quizKey})).pages.length,0);
+ const unsafeReview={...quizReview,url:quizReview.url+'&sesskey=secret'};
+ assert.throws(()=>validateImport({courses:[course],pages:[{...quizPage,quizReview:unsafeReview}]}),/Invalid quiz review/);
+ const unsafeImage={...quizReview.questions[0].images[0],url:'https://thirdparty.test/pluginfile.php/question.png'};
+ const wrongOrigin={...quizReview,questions:[{...quizReview.questions[0],images:[unsafeImage]}]};
+ assert.throws(()=>validateImport({courses:[course],pages:[{...quizPage,quizReview:wrongOrigin}]}),/Invalid quiz review/);
  process.env.VERCEL='1';assert.equal((await readLibrary(owner)).enabled,false);await assert.rejects(importLibrary(owner,{courses:[course],pages:[page]}),/disabled/);
  }finally{for(const [key,value]of Object.entries({LOCAL_DTM_DATABASE:old.path,LOCAL_DTM_IMPORT_EMAIL:old.email,VERCEL:old.vercel,VERCEL_ENV:old.env})){if(value===undefined)delete process.env[key];else process.env[key]=value;}rmSync(directory,{recursive:true});}
 });

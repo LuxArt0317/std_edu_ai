@@ -153,6 +153,27 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
    <p><Link to={'/dtm/course/import-'+courseId}>返回課程 · Back to course</Link></p>
   </div>;
  }
+ const reviewRoute='/dtm/course/import-'+courseId+'?source='+encodeURIComponent(wanted);
+ if(page.quizReview&&new URLSearchParams(search).get('review')==='1'){
+  const review=page.quizReview;
+  return <article className="dtm-imported-assignment" aria-label="Moodle quiz attempt review">
+   <header><h2>{page.title}</h2><p><Link to={reviewRoute}>Back to quiz</Link></p></header>
+   <section><h3>Attempt summary</h3><dl>{review.summary.map(([label,value],index)=><div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
+   {review.questions.map(question=><section key={question.number}>
+    <h3>Question {question.number}</h3>
+    {question.status&&<p className="dtm-imported-text">{question.status}</p>}
+    {question.prompt&&<div className="dtm-imported-text">{question.prompt}</div>}
+    {!!question.images.length&&<ul>{question.images.map((image,index)=><li key={index}>
+     <ImportedLink url={image.url} title={image.alt||'Question image '+String(index+1)} courseId={courseId} asset={assets.get(image.url)}/>
+    </li>)}</ul>}
+    {question.response&&<><h4>Your response</h4><div className="dtm-imported-text">{question.response}</div></>}
+    {question.feedback&&<><h4>Feedback</h4><div className="dtm-imported-text">{question.feedback}</div></>}
+   </section>)}
+   <p><a href={review.url} target="_blank" rel="noopener noreferrer">Open original Moodle review</a></p>
+  </article>;
+ }
+ const reviewImages=new Set(page.quizReview?.questions.flatMap(question=>question.images.map(image=>image.url)));
+ const overviewLinks=page.links.filter(link=>!reviewImages.has(link.url));
  const coursePage=key(page.url).startsWith('/course/view.php');
  if(page.forumPosts?.length){
   return <article className="dtm-imported-assignment" aria-label="Moodle discussion">
@@ -186,12 +207,13 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
  const introduction=page.tables.length?page.text.slice(0,page.text.indexOf(page.tables[0]?.[0]?.[0]||'\0')).trim().split('\n').slice(1).join('\n').trim():'';
  if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} userId={userId} introduction={introduction} assets={assets}/>;
  return <div className="dtm-imported-content">
+ {page.quizReview&&<p><Link to={reviewRoute+'&review=1'}>Review completed attempt</Link></p>}
  {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
  <><h2>{page.text.split('\n')[0]||page.title}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
  {images?.map((image,index)=><figure className="dtm-imported-image" key={index}>
   <img src={image.src} alt={image.alt}/>
  </figure>)}
- <ul>{page.links.map((l,i)=><li key={i}><ImportedLink url={l.url} title={l.title||l.url} courseId={courseId} asset={assets.get(l.url)} local={data.pages.some(candidate=>key(candidate.url)===key(l.url)&&new URL(l.url).origin===new URL(candidate.url).origin)}/></li>)}</ul></>}
+ {overviewLinks.length>0&&<ul>{overviewLinks.map((l,i)=><li key={i}><ImportedLink url={l.url} title={l.title||l.url} courseId={courseId} asset={assets.get(l.url)} local={data.pages.some(candidate=>key(candidate.url)===key(l.url)&&new URL(l.url).origin===new URL(candidate.url).origin)}/></li>)}</ul>}</>}
  </div>;
 }
 
