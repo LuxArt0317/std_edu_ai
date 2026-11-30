@@ -27,7 +27,7 @@ An authenticated imported-course page seeds only its own bounded captured course
 
 When planning stops with useful evidence, the unified flow reserves composition and independent verification time instead of discarding those reads. A proposed clarification is checked against fresh evidence and recent referents before asking the user to repeat a detail.
 
-The owner-scoped `view=assignments` projection joins course activities to captured submission pages. Missing or unrecognized status stays unknown. Dates and statuses describe the saved capture.
+The owner-scoped `view=assignments` projection joins course activities to captured submission pages. Missing or unrecognized status stays unknown. Dates and statuses describe the saved capture. The signed-in **My assignments** page and imported course **Assignments** tab use this projection, 25 records at a time, with links to the captured detail view.
 
 For activity questions, `view=activities` accepts `kind` (assign, forum, page, quiz, url, workshop, resource, folder) together with course, term and text filters. It returns literal availability text, detail capture time, source URL, a local link, and coverage across the filtered results. Completion remains unknown in this projection. Assignment submission status is available separately under `view=assignments`.
 

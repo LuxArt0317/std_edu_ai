@@ -12,6 +12,8 @@ async function request(userId:string,path:string,signal?:AbortSignal,body?:strin
  const response=await fetch(path,{signal:boundedSignal,method:body?'POST':'GET',headers:{Authorization:'Bearer '+data.session.access_token,...(body?{'Content-Type':'application/json'}:{})},body});
  const value=await response.json();if(!response.ok)throw Error(value.error||'Could not load Moodle content.');return value;
 }
+export {request as requestImportedMoodle};
+
 export function useImportedMoodle(userId:string,coverage=false,revision=0){
  const [state,setState]=useState<{userId:string;data:ImportedLibrary}>();
  useEffect(()=>{const controller=new AbortController();void request(userId,'/api/affairs-data?scope=dtm-library'+(coverage?'&view=coverage':''),controller.signal).then(data=>{if(!controller.signal.aborted)setState({userId,data});}).catch(()=>{});return()=>controller.abort();},[userId,coverage,revision]);

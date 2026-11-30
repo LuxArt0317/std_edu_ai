@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- List saved Moodle assignments and submission statuses across imported courses or within one course (#138).
+
 - Show the Moodle workshop phase planner, project instructions and saved submission link (#138).
 
 - Open completed Moodle quiz reviews from owned course activity pages (#138).

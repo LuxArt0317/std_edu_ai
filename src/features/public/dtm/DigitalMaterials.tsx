@@ -1,4 +1,5 @@
 import {DtmImport,DtmImportedCourse,DtmImportedGrades,useImportedMoodle} from './ImportedMoodle';
+import {ImportedAssignments} from './ImportedAssignments';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Bell, ChevronDown, ChevronRight, ExternalLink, LogOut, MessageSquare, Search } from 'lucide-react';
@@ -107,6 +108,7 @@ function Navigation({courses,home,dashboard,selected,view,gradeReportView,materi
                 <ul><li>{course.id.startsWith('import-')
                   ?<Link to={courseHref(course.id)+'/participants'} aria-current={participants?'page':undefined}>{t('成員','Participants')}</Link>
                   :<button className="dtm-tree-member" type="button" onClick={()=>setMembersOpen(true)}>{t('成員','Participants')}</button>}</li>
+                  {course.id.startsWith('import-')&&<li><Link to={courseHref(course.id)+'/assignments'} aria-current={view==='assignments'?'page':undefined}>{t('作業','Assignments')}</Link></li>}
                   <li><Link to={courseHref(course.id)+'/grades'} aria-current={view==='grades'?'page':undefined}>{t('成績','Grades')}</Link></li>
                   {material&&<li><details open><summary>{t('教材區','Course materials')}</summary><ul><li><Link to={courseHref(course.id)+'/material/'+encodeURIComponent(material.id)} aria-current="page"><img src="/dtm-theme/url.svg" alt="" width="16" height="16"/>{material.title}</Link></li></ul></details></li>}</ul>
               </details>
@@ -305,6 +307,8 @@ function SignedInWorkspace({userId,route,t,hash,displayName,creatingCourse,onCre
       <section className={'dtm-center'+(route.mode==='course'?' dtm-course-center':'')+((route.mode==='grades'||route.view==='grades')?' dtm-grade-center':'')+(route.assignmentId?' dtm-submission-center':'')+(route.materialId?' dtm-resource-center':'')} aria-label={t('教材網內容','Digital teaching materials content')}>
         {route.mode==='home'?<DtmHome courses={allCourses} t={t}/>
           :route.mode==='grades'&&imported?.courses.length?<DtmImportedGrades library={imported}/>
+          :route.mode==='assignments'&&importedCourses.length>0?<ImportedAssignments key={userId+':all'} userId={userId} t={t}/>
+          :importedCourse&&route.view==='assignments'?<ImportedAssignments key={userId+':'+importedCourse.id} userId={userId} courseId={importedCourse.id.slice(7)} t={t}/>
           :importedCourse&&route.participants?<ImportedParticipants course={importedCourse} displayName={snapshot?.profile.displayName||displayName} t={t}/>
           :importedCourse?<DtmImportedCourse userId={userId} courseId={importedCourse.id.slice(7)} view={route.view}/>
           :route.materialId?exactResource.loading?<p role="status">{t('載入教材中…','Loading material…')}</p>
