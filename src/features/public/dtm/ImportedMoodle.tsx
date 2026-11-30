@@ -79,6 +79,38 @@ function SavedMoodleFile({asset,title,url}:{asset:ImportedAsset;title:string;url
   {ready&&<span role="status"> <a href={ready} rel="noreferrer" download={asset.filename}>Save file</a></span>}
   {status&&<span role="status"> {status} <a href={url} target="_blank" rel="noopener noreferrer">Open original file</a></span>}</>;
 }
+const pngSignature=[137,80,78,71,13,10,26,10];
+
+function PrivateQuizImage({asset,title,userId}:{asset:ImportedAsset;title:string;userId:string}){
+ const path=asset.storage_path;
+ const [image,setImage]=useState<{userId:string;path:string;url:string}>();
+ useEffect(()=>{
+  const controller=new AbortController();
+  let objectUrl:string|undefined;
+  async function load(){
+   const client=affairsClient;
+   if(!client||!path.startsWith(userId+'/'))return;
+   const {data:{session}}=await client.auth.getSession();
+   if(session?.user.id!==userId||controller.signal.aborted)return;
+   const {data,error}=await client.storage.from('private-moodle-assets').download(path,{},{
+    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),
+   });
+   if(error||!data||data.size<8||data.size>25000000||controller.signal.aborted)return;
+   // Imported attachments are stored as bytes. Validate the type before rendering.
+   const header=new Uint8Array(await data.slice(0,pngSignature.length).arrayBuffer());
+   if(!pngSignature.every((value,index)=>header[index]===value)||controller.signal.aborted)return;
+   const {data:{session:active}}=await client.auth.getSession();
+   if(active?.user.id!==userId||controller.signal.aborted)return;
+   objectUrl=URL.createObjectURL(new Blob([data],{type:'image/png'}));
+   setImage({userId,path,url:objectUrl});
+  }
+  void load().catch(()=>{/* The file control remains available. */});
+  return ()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+ },[path,userId]);
+ if(image?.path!==path||image.userId!==userId)return null;
+ return <figure className="dtm-imported-image"><img src={image.url} alt={title} decoding="async"/></figure>;
+}
+
 function ImportedLink({url,title,courseId,local=false,asset}:{url:string;title:string;courseId:string;local?:boolean;asset?:ImportedAsset}){
  if(asset)return <SavedMoodleFile asset={asset} title={title} url={url}/>;
  const u=new URL(url);
@@ -166,9 +198,14 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
     <h3>Question {question.number}</h3>
     {question.status&&<p className="dtm-imported-text">{question.status}</p>}
     {question.prompt&&<div className="dtm-imported-text">{question.prompt}</div>}
-    {!!question.images.length&&<ul>{question.images.map((image,index)=><li key={index}>
-     <ImportedLink url={image.url} title={image.alt||'Question image '+String(index+1)} courseId={courseId} asset={assets.get(image.url)}/>
-    </li>)}</ul>}
+    {!!question.images.length&&<ul>{question.images.map((image,index)=>{
+     const asset=assets.get(image.url);
+     const title=image.alt||'Question image '+String(index+1);
+     return <li key={image.url}>
+      {asset&&/\.png$/i.test(asset.filename)&&<PrivateQuizImage asset={asset} title={title} userId={userId}/>}
+      <ImportedLink url={image.url} title={title} courseId={courseId} asset={asset}/>
+     </li>;
+    })}</ul>}
     {question.response&&<><h4>Your response</h4><div className="dtm-imported-text">{question.response}</div></>}
     {question.feedback&&<><h4>Feedback</h4><div className="dtm-imported-text">{question.feedback}</div></>}
    </section>)}

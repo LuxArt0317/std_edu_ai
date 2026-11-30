@@ -7,6 +7,8 @@
 
 - Open completed Moodle quiz reviews from owned course activity pages (#138).
 
+- Display privately saved PNGs next to their completed Moodle quiz questions (#138).
+
 - Recheck source coverage when general account discovery stops on an empty view (#165).
 
 - Open a Participants page for imported Moodle courses and show the saved instructor (#138).

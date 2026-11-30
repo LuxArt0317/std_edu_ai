@@ -65,7 +65,7 @@ For a complete migration, verify each discovered activity destination, its title
 
 ### Completed quiz reviews
 
-An owned quiz activity can carry a structured completed attempt review. Open **Review completed attempt** on the quiz page to see its saved summary, questions, responses and feedback. Download privately imported question images from their question. Images with only a source link still open in university Moodle. This view reads the existing quiz record under the same owner policy. Starting or submitting a new attempt remains a separate workflow.
+An owned quiz activity can carry a structured completed attempt review. Open **Review completed attempt** on the quiz page to see its saved summary, questions, responses and feedback. Privately imported PNG question images display inline after an authenticated Storage read. The file control still provides a download. Images with only a source link still open in university Moodle. This view reads the existing quiz record under the same owner policy. Starting or submitting a new attempt remains a separate workflow.
 
 ### Workshop planner
 
