@@ -70,3 +70,5 @@ An owned quiz activity can carry a structured completed attempt review. Open **R
 ### Workshop planner
 
 The captured workshop details render the five source phases, the phase marked current at capture, project instructions, and the observed link to the student submission. When the source stopped at a submission error, the page reports that the summary is unavailable. The course page does not infer submission or peer assessment permissions from the planner.
+
+**My quizzes** and each imported course’s **Quizzes** page use the owner-scoped quiz projection. The list distinguishes a saved detail from an unlinked activity and shows explicit opening and closing times, attempt status and scores when captured. An explicitly saved completed attempt has its own review link and score. Availability conditions are signposted without quoting source identity restrictions.

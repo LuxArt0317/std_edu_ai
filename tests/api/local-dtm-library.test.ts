@@ -40,7 +40,7 @@ test('local Moodle import persists and isolates callers, upserts, and disables o
  const uncapturedQuiz=(await readLibrary(owner,{view:'quizzes'})).quizzes?.[0];
  assert.equal(uncapturedQuiz?.detailAvailable,false);
  assert.equal(uncapturedQuiz?.attemptStatusText,null);
- const quizReview={url:'https://dtm.stu.edu.tw/mod/quiz/review.php?attempt=5678',summary:[['State','Finished']],
+ const quizReview={url:'https://dtm.stu.edu.tw/mod/quiz/review.php?attempt=5678',summary:[['State','Finished'],['Score','8 / 10']],
    questions:[{number:'1',status:'Finished',prompt:'Explain a primary key.',response:'Identifies a row.',feedback:'Correct.',
      images:[{url:'https://dtm.stu.edu.tw/pluginfile.php/123/question/questiontext/5678/1/example.png',alt:'Schema'}]}]};
  const quizPage={...page,url:quizUrl,activities:[],quizReview,
@@ -51,6 +51,8 @@ test('local Moodle import persists and isolates callers, upserts, and disables o
  assert.equal(quiz?.attemptsRemainingText,'0');
  assert.equal(quiz?.releasedScoreText,'8 / 10');
  assert.match(quiz?.url??'',/quiz/);
+ assert.equal(quiz?.reviewUrl,quiz?.url+'&review=1');
+ assert.equal(quiz?.reviewScoreText,'8 / 10');
  assert.equal((await readLibrary(stranger,{view:'quizzes'})).quizCoverage?.total,0);
  const discussionUrl='https://dtm.stu.edu.tw/mod/forum/discuss.php?d=125';
  const forumPosts=[{subject:'Class discussion',byline:'Posted Tuesday',body:'Check the examples from class.'}];

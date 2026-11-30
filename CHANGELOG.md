@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- List imported Moodle quizzes by course and link saved attempts to their reviews (#138).
+
 - List saved Moodle assignments and submission statuses across imported courses or within one course (#138).
 
 - Show the Moodle workshop phase planner, project instructions and saved submission link (#138).
