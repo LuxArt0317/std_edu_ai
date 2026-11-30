@@ -117,6 +117,17 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
    .then(data=>{if(!controller.signal.aborted)setFileState({userId,courseId,assets:data.assets??[]});}).catch(()=>{});
   return ()=>controller.abort();
  },[userId,courseId]);
+ const [imageState,setImageState]=useState<{userId:string;courseId:string;source:string;images:ImportedPage['inlineImages']}>();
+ useEffect(()=>{
+  if(!source||!/^\/mod\/page\/view\.php\?id=\d{1,12}$/u.test(source))return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({scope:'dtm-library',view:'page-media',course_id:courseId,page_key:source});
+  void request(userId,'/api/affairs-data?'+params,controller.signal).then(data=>{
+   if(!controller.signal.aborted)setImageState({userId,courseId,source,images:data.pages[0]?.inlineImages});
+  }).catch(()=>{});
+  return ()=>controller.abort();
+ },[userId,courseId,source]);
+ const images=imageState?.userId===userId&&imageState.courseId===courseId&&imageState.source===source?imageState.images:undefined;
  const assets=new Map(fileState?.userId===userId&&fileState.courseId===courseId?fileState.assets.map(asset=>[asset.source_url,asset]):[]);
  const data=state?.userId===userId&&state.courseId===courseId?state.data:undefined;
  if(error)return <p role="alert">{error}</p>;if(!data)return <p role="status">載入課程內容中…</p>;
@@ -151,6 +162,9 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
  return <div className="dtm-imported-content">
  {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
  <><h2>{page.text.split('\n')[0]||page.title}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
+ {images?.map((image,index)=><figure className="dtm-imported-image" key={index}>
+  <img src={image.src} alt={image.alt}/>
+ </figure>)}
  <ul>{page.links.map((l,i)=><li key={i}><ImportedLink url={l.url} title={l.title||l.url} courseId={courseId} asset={assets.get(l.url)} local={data.pages.some(candidate=>key(candidate.url)===key(l.url)&&new URL(l.url).origin===new URL(candidate.url).origin)}/></li>)}</ul></>}
  </div>;
 }

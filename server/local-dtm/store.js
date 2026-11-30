@@ -61,10 +61,25 @@ async function open(create=false){
  CREATE TABLE IF NOT EXISTS grade_rows(owner TEXT NOT NULL,page_key TEXT NOT NULL,table_index INTEGER NOT NULL,row_index INTEGER NOT NULL,cells TEXT NOT NULL,PRIMARY KEY(owner,page_key,table_index,row_index),FOREIGN KEY(owner,page_key) REFERENCES pages(owner,key));`);return db;
 }
 const str=(v,max=200000)=>typeof v==='string'&&v.length<=max&&!v.includes('\0');
+function validInlineImages(images) {
+ if(!Array.isArray(images)||images.length>8)return false;
+ let total=0;
+ for(const image of images){
+  if(!image||!str(image.alt,1000)||!str(image.src,1_100_000)||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/u.test(image.src))return false;
+  total+=image.src.length;
+  if(total>1_100_000)return false;
+  const png=Buffer.from(image.src.slice('data:image/png;base64,'.length),'base64');
+  if(png.length<24||!png.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))||png.toString('ascii',12,16)!=='IHDR')return false;
+  const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+  if(!width||!height||width*height>16_000_000)return false;
+ }
+ return true;
+}
 export function validateImport(input){
  if(!input||!Array.isArray(input.courses)||!Array.isArray(input.pages)||input.courses.length>500||input.pages.length>5000||JSON.stringify(input).length>12_000_000)throw Error('Invalid or oversized Moodle import.');
  const ids=new Set();for(const c of input.courses){if(!/^\d{1,12}$/.test(c.id)||ids.has(c.id)||!['title','term','code','instructor'].every(k=>str(c[k],1000)))throw Error('Invalid course metadata.');ids.add(c.id);}
  const keys=new Set();for(const p of input.pages){const key=sourceKey(p.url);if(keys.has(key)||!str(p.title,2000)||!str(p.text)||!Array.isArray(p.tables)||!Array.isArray(p.links)||!Array.isArray(p.activities)||p.courseId&&!ids.has(p.courseId))throw Error('Invalid source page.');keys.add(key);
+ if(p.inlineImages!==undefined&&(!key.startsWith('/mod/page/view.php?')||!validInlineImages(p.inlineImages)))throw Error('Invalid inline Moodle images.');
  if(p.forumPosts!==undefined&&(!key.startsWith('/mod/forum/discuss.php?')||!Array.isArray(p.forumPosts)||p.forumPosts.length>500||
     p.forumPosts.some(post=>!post||!str(post.subject,2000)||!str(post.byline,2000)||!str(post.body,50000)||!post.body.trim())))throw Error('Invalid forum posts.');
  if(p.links.length>2000||p.activities.length>1000||p.tables.length>50)throw Error('Page exceeds import limits.');
@@ -167,12 +182,15 @@ function quizView(db, owner, courses, offset, query, records) {
 
 export async function readLibrary(account,query={}){
  const user=principal(account);if(Object.keys(query).some(k=>!['scope','course_id','page_key','q','view','term','offset','kind','period'].includes(k)))throw Object.assign(Error('Invalid Moodle library query.'),{status:400});
- if(query.view!==undefined&&!['coverage','grades','courses','activities','materials','assignments','quizzes','assets'].includes(query.view))throw Object.assign(Error('Invalid Moodle library view.'),{status:400});
+ if(query.view!==undefined&&!['coverage','grades','courses','activities','materials','assignments','quizzes','assets','page-media'].includes(query.view))throw Object.assign(Error('Invalid Moodle library view.'),{status:400});
  for(const key of ['course_id','page_key','q','term'])if(query[key]!==undefined&&(typeof query[key]!=='string'||!query[key].trim()||query[key].length>(key==='page_key'?1000:200)))throw Object.assign(Error('Invalid Moodle selector.'),{status:400});
  if(query.course_id!==undefined&&!/^\d{1,12}$/.test(query.course_id))throw Object.assign(Error('Choose an imported course.'),{status:400});
  if(query.period!==undefined&&(query.view!=='assignments'||query.period!=='earlier'||query.term!==undefined||query.course_id!==undefined))throw Object.assign(Error('Choose a supported Moodle assignment period.'),{status:400});
  if(query.kind!==undefined&&(query.view!=='activities'||!['assign','forum','page','quiz','url','workshop','resource','folder'].includes(query.kind)))throw Object.assign(Error('Choose a supported Moodle activity type.'),{status:400});
  const offset=query.offset===undefined?0:Number(query.offset);if(!Number.isSafeInteger(offset)||offset<0||offset>100000||query.offset!==undefined&&!/^\d+$/.test(String(query.offset)))throw Object.assign(Error('Invalid activity offset.'),{status:400});
+ if(query.view==='page-media'&&(!query.course_id||!/^\/mod\/page\/view\.php\?id=\d{1,12}$/u.test(query.page_key??'')||
+   Object.keys(query).some(key=>!['scope','view','course_id','page_key'].includes(key))))
+  throw Object.assign(Error('Choose one imported page for image lookup.'),{status:400});
  if(query.view==='assets'){
   if(!query.course_id||Object.keys(query).some(key=>!['scope','view','course_id'].includes(key)))
    throw Object.assign(Error('Choose an imported course for file lookup.'),{status:400});
@@ -202,7 +220,7 @@ export async function readLibrary(account,query={}){
  else if(query.q){if(!str(query.q,200))throw Object.assign(Error('Use a short Moodle search.'),{status:400});const terms=query.q.trim().split(/\s+/).filter(Boolean).slice(0,8);if(terms.length)rows=db.prepare('SELECT payload,captured_at FROM pages WHERE owner=? AND ('+terms.map(()=>'(title LIKE ? OR text LIKE ?)').join(' OR ')+') ORDER BY key LIMIT 25').all(user.id,...terms.flatMap(t=>['%'+t.replace(/[\\%_]/g,'')+'%','%'+t.replace(/[\\%_]/g,'')+'%']));}
  rows=rows.filter(r=>{const p=JSON.parse(r.payload);return ((!query.course_id&&!query.term)||selectedIds.has(p.courseId))&&(query.view!=='grades'||p.url.includes('/grade/report/user/'));});
  const activities=['activities','materials'].includes(query.view)?db.prepare('SELECT a.id,a.course_id courseId,a.section,a.position,a.title,a.kind,a.description,a.availability,a.source_key sourceKey,p.key capturedKey,p.captured_at capturedAt FROM activities a LEFT JOIN pages p ON p.owner=a.owner AND p.course_id=a.course_id AND p.key=a.source_key WHERE a.owner=? ORDER BY a.course_id,a.position').all(user.id).filter(a=>selectedIds.has(a.courseId)&&(!query.kind||a.kind===query.kind)&&(query.view!=='materials'||['resource','folder','url','page','book','file','label','lesson','imscp'].includes(a.kind))).filter(a=>!query.q||[a.title,a.section,a.description].some(v=>v.toLocaleLowerCase().includes(query.q.toLocaleLowerCase()))).map(({sourceKey,capturedKey,...a})=>({...a,detailAvailable:Boolean(capturedKey),availabilityState:a.availability.trim()?'captured_text':'unknown',completionStatus:'unknown',sourceUrl:sourceKey?sourceOrigin+sourceKey:null,url:sourceKey?'/dtm/course/import-'+a.courseId+'?source='+encodeURIComponent(sourceKey):'/dtm/course/import-'+a.courseId})):undefined;
- return {enabled:true,courses,counts,pending,...(activities?{activities:activities.slice(offset,offset+50),activityCoverage:{coursesChecked:courses.length,detailCaptured:activities.filter(activity=>activity.detailAvailable).length,completionKnown:0},activityPage:{total:activities.length,offset,limit:50,nextOffset:offset+50<activities.length?offset+50:null}}:{}),pages:rows.map(r=>{const p=JSON.parse(r.payload);return {...p,localUrl:p.courseId?'/dtm/course/import-'+p.courseId+(/^\/grade\/report\/user\//.test(sourceKey(p.url))?'/grades':'?source='+encodeURIComponent(sourceKey(p.url))):'/dtm',capturedAt:r.captured_at};})};
+ return {enabled:true,courses,counts,pending,...(activities?{activities:activities.slice(offset,offset+50),activityCoverage:{coursesChecked:courses.length,detailCaptured:activities.filter(activity=>activity.detailAvailable).length,completionKnown:0},activityPage:{total:activities.length,offset,limit:50,nextOffset:offset+50<activities.length?offset+50:null}}:{}),pages:rows.map(r=>{const p=JSON.parse(r.payload);if(query.view!=='page-media')delete p.inlineImages;return {...p,localUrl:p.courseId?'/dtm/course/import-'+p.courseId+(/^\/grade\/report\/user\//.test(sourceKey(p.url))?'/grades':'?source='+encodeURIComponent(sourceKey(p.url))):'/dtm',capturedAt:r.captured_at};})};
  }finally{db.close();await hosted?.cleanup();}
 }
 
@@ -284,7 +302,8 @@ async function readPostgresLibrary(account,query,offset) {
     sourceUrl:sourceKey?sourceOrigin+sourceKey:null,
     url:'/dtm/course/import-'+a.courseId+(sourceKey?'?source='+encodeURIComponent(sourceKey):'')})):undefined;
  const pages=data.pages.filter(({payload:p})=>((!query.course_id&&!query.term)||selected.has(p.courseId))&&
-   (query.view!=='grades'||p.url.includes('/grade/report/user/'))).map(({payload:p,captured_at})=>({...p,
+   (query.view!=='grades'||p.url.includes('/grade/report/user/'))).map(({payload:{inlineImages,...p},captured_at})=>({...p,
+    ...(query.view==='page-media'&&inlineImages?{inlineImages}:{}),
     localUrl:p.courseId?'/dtm/course/import-'+p.courseId+(/^\/grade\/report\/user\//u.test(sourceKey(p.url))?'/grades':'?source='+encodeURIComponent(sourceKey(p.url))):'/dtm',
     capturedAt:new Date(captured_at).toISOString()}));
  return {enabled:true,courses,counts:data.counts,pending,pages,...(activities?{

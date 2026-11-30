@@ -275,3 +275,6 @@
 
 .dtm-saved-file { color: #21574b; text-align: start; text-decoration: underline; text-underline-offset: .18em; }
 .dtm-saved-file:disabled { opacity: .7; }
+
+.dtm-imported-image { margin: 1rem 0; }
+.dtm-imported-image img { display: block; max-width: 100%; height: auto; }
