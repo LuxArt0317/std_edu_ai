@@ -1,3 +1,4 @@
+import {hostedAssistantHandler} from './hostedCampusAssistant.js';
 import {resolveAccountJudgeEvidence} from './accountJudgeEvidence.js';
 import { createEvaluationLab } from "../tools/evaluation-lab/server.mjs";
 import { validateEvaluationModel } from "../tools/evaluation-lab/models.mjs";
@@ -64,9 +65,12 @@ export async function serveEvaluationLab(req, res, {accountHandler} = {}) {
       if (!["low", "medium", "high"].includes(reasoning))
         throw new LabError("Invalid reasoning effort.", 400);
       res.setHeader("X-STU-Evaluation-Model", model);
-      const handler = operation === "run-account"
-        ? accountHandler || (await import("./affairsAssistantRuntime.js")).default
-        : publicAssistant;
+      let handler = publicAssistant;
+      if (operation === "run-account") {
+        handler = first(req.query?.workflow) === "hosted"
+          ? hostedAssistantHandler
+          : accountHandler || (await import("./affairsAssistantRuntime.js")).default;
+      }
       if (typeof handler !== "function")
         throw new LabError("The evaluation handler is unavailable in this release.");
       await withAssistantModel({ model, reasoning }, () => handler(req, res));

@@ -1654,3 +1654,10 @@ All53question quality goal remains open; this release does not claim full privat
 - #164: Route Moodle material inventory questions to the private imported source with qualified coverage and direct links. Local implementation pending deployment.
 
 - #165: General discovery now checks an alternate authorized read after an empty view, including when planning stops. Verified Moodle materials, quizzes, tuition receipts, and existing grade coverage locally.
+
+## [Issue #189] Authenticate campus chat and default to Hosted Agents
+
+- [x] Require verified School Affairs sessions for chat and commentary.
+- [x] Send ordinary chat turns to Hosted Agents with bounded recent context. Retain the original workflow for attachments, memory, and reviewed actions.
+- [x] Verify guest denial, signed-in routing, TypeScript and live provider availability.
+- [ ] Verify the deployed browser flow before a production rollout.

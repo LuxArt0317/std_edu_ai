@@ -21,6 +21,7 @@ import {
   type AssistantProgress,
 } from "../../services/researchAssistant";
 import { useAffairsAuth } from "./affairs/authContext";
+import {requestAssistantConversationUpdate} from '../../services/assistantConversationUpdate';
 import {askWebsiteAssistant} from "../../services/websiteAssistant";
 import { clubUuid } from "../../../server/clubServicesContract.js";
 import { writeClubEquipment } from "../../services/clubServices";
@@ -58,7 +59,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   showLauncher?: boolean;
 }) {
   const {user,loading} = useAffairsAuth();
-  const scope = loading ? null : user ? `account:${user.id}` : 'public';
+  const scope = loading || !user ? null : `account:${user.id}`;
   const sessions=useAssistantSessions(scope);
   const [open, setOpen] = useState(initialOpen),
     [query, setQuery] = useState(""),
@@ -73,6 +74,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   const runningRef=useRef(false);
   const {messages,setMessages}=sessions;
   const commands=useAssistantCommands(query,setQuery);
+  const [workflow,setWorkflow]=useState<'hosted'|'original'>('hosted');
   const latestUser=messages.filter(message=>message.role==='user').at(-1)?.content||'';
   const english=assistantLanguage(latestUser,messages)==='en';
   const viewport = useRef<HTMLDivElement>(null),
@@ -137,7 +139,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     if(commands.consumeCommand(text))return;
     const attached = options.attached||images;
     const question = text.trim() || (attached.length ? "Please explain the attached image." : "");
-    if (!question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
+    if (!user || !question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
     runningRef.current=true;setClarification('');setAwaitingReply(false);
     const request = ++sequence.current,
       controller = new AbortController();
@@ -159,10 +161,12 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
       if(commentaryBusy||controller.signal.aborted||commentaryController.signal.aborted)return;
       commentaryBusy=true;
       try{
-        const response=await fetch('/api/research-assistant?resource=conversation-update',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.any([commentaryController.signal,AbortSignal.timeout(9000)]),body:JSON.stringify({question,phase:commentaryAttempt++?'progress':'acknowledgment',history:messages.slice(-6).map(m=>({role:m.role,content:m.content})),activity:currentActivity,prior:commentary.map(m=>m.text)})});
-        if(!response.ok||response.status===204)return;
-        const value=await response.json();
-        if(typeof value.text!=='string'||!value.text.trim()||request!==sequence.current||controller.signal.aborted||commentaryController.signal.aborted||commentary.some(u=>u.text===value.text))return;
+        const value=await requestAssistantConversationUpdate(user.id,{
+          question,phase:commentaryAttempt++?'progress':'acknowledgment',
+          history:messages.slice(-6).map(m=>({role:m.role,content:m.content})),
+          activity:currentActivity,prior:commentary.map(m=>m.text),
+        },AbortSignal.any([commentaryController.signal,AbortSignal.timeout(9000)]));
+        if(typeof value?.text!=='string'||!value.text.trim()||request!==sequence.current||controller.signal.aborted||commentaryController.signal.aborted||commentary.some(u=>u.text===value.text))return;
         const update={id:commentaryAttempt===1?'initial':window.crypto.randomUUID(),text:value.text.slice(0,360)};commentary.push(update);
         setMessages(old=>old.map(item=>item.id===answerId&&item.phase==='working'?{...item,updates:[...(item.updates||[]).filter(u=>u.id!==update.id),update].slice(-12)}:item));
       }catch{/* Failed commentary must never interrupt the actual answer. */}finally{commentaryBusy=false;}
@@ -180,7 +184,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
         }
         setMessages(old=>old.map(item=>item.id===answerId?{...item,activity:mergeAssistantActivity(item.activity,[step])}:item));
       };
-      const result = await askWebsiteAssistant({userId:user?.id,conversationId:sessions.active?.id,question,history:messages.filter(m=>m.phase!=='working'),signal:controller.signal,images:attached,route,onProgress,preferences:commands.preferences});
+      const result = await askWebsiteAssistant({userId:user?.id,conversationId:sessions.active?.id,question,history:messages.filter(m=>m.phase!=='working'),signal:controller.signal,images:attached,route,onProgress,preferences:commands.preferences,workflow});
       if (request === sequence.current && !controller.signal.aborted){
         setAwaitingReply(result.status==='clarification');
         setMessages(old=>old.map(item=>item.id===answerId?{...item,phase:'complete',content:result.answer,result,activity:finishAssistantActivity(mergeFinalAssistantActivity(item.activity,result.activity))}:item));
@@ -281,6 +285,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
       if(pendingAction.current===controller){pendingAction.current=null;setActionBusy(null);}
     }
   }
+  if (!scope) return null;
   const contextUsage=assistantContextUsage(messages.filter(message=>message.phase!=='working'));
   const contextLabel=english?'Conversation context':'對話上下文';
   return (
@@ -373,14 +378,15 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-w-[calc(100vw-1.5rem)]">
                 <div className="px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {user ? `Signed in as ${user.email || "your School Affairs account"}` : loading ? "Checking sign-in…" : "Signed out"}
+                  {user?.email || "School Affairs account"}
                 </div>
-                {user?<DropdownMenuItem onSelect={()=>void (async()=>{
+                <DropdownMenuItem disabled={busy||queued.length>0} onSelect={()=>setWorkflow(workflow==='hosted'?'original':'hosted')}>
+                  {workflow==='hosted'?'Switch to original workflow':'Switch to Hosted OpenAI Agents'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={()=>void (async()=>{
                   sequence.current++;pending.current?.abort();pendingAction.current?.abort();queueRef.current=[];setQueued([]);runningRef.current=false;setAwaitingReply(false);setBusy(false);setActionBusy(null);
                   try{await signOutAffairs();}catch(reason){setError(reason instanceof Error?reason.message:'Sign out failed.');}
-                })()}>Sign out</DropdownMenuItem>:<DropdownMenuItem asChild>
-                  <a href="/school-affairs/login" target={embedded?"_top":undefined}>Sign in</a>
-                </DropdownMenuItem>}
+                })()}>Sign out</DropdownMenuItem>
                 <DropdownMenuItem variant="destructive"
                   disabled={busy||!!actionBusy||sessions.syncing||sessions.loadingChat||!messages.length}
                   onSelect={()=>void sessions.deleteChat()}>

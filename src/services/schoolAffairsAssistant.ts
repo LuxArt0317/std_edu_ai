@@ -69,7 +69,7 @@ import {readAssistantReply} from './assistantStreamReader.js';
 import { affairsClient } from '@/features/public/affairs/authClient';
 
 /** Uses only School Affairs credentials; never imports the Nexus client. */
-export async function askSchoolAffairsAssistant(expectedUserId: string, question: string, history: Array<{role:string;content:string}>, signal?: AbortSignal, images: Array<{name:string;dataUrl:string}> = [], route = '', onProgress?: (step:AssistantProgress)=>void, transport?:AssistantTransport): Promise<AssistantResponse> {
+export async function askSchoolAffairsAssistant(expectedUserId: string, question: string, history: Array<{role:string;content:string}>, signal?: AbortSignal, images: Array<{name:string;dataUrl:string}> = [], route = '', onProgress?: (step:AssistantProgress)=>void, transport?:AssistantTransport, workflow:'hosted'|'original'='original'): Promise<AssistantResponse> {
   signal?.throwIfAborted();
   if (!affairsClient) throw new Error('School Affairs sign-in is not configured.');
   const {data,error} = await affairsClient.auth.getSession();
@@ -81,6 +81,14 @@ export async function askSchoolAffairsAssistant(expectedUserId: string, question
   signal?.throwIfAborted();
   if(verified.error||verified.data.user?.id!==expectedUserId)throw new Error('Please sign in to School Affairs again before checking personal records.');
   const {access_token:accessToken}=data.session;
+  if(workflow==='hosted' && !images.length && !/^\/memory\b/i.test(question.trim()))
+    return askVerifiedAccount(accessToken,question,history,signal,images,route,onProgress,transport,'/api/affairs-assistant?workflow=hosted');
+  const selectedTransport=transport;
+  transport={fetch:(input,init)=>{
+    const headers=new Headers(init?.headers);
+    headers.set('Authorization',`Bearer ${accessToken}`);
+    return assistantFetch(input,{...init,headers},selectedTransport);
+  }};
   if(unifiedAssistantDiscoveryEnabled())
     return askVerifiedAccount(accessToken,question,history,signal,images,route,onProgress,transport);
   if (campusEntryIntent(question,route)||accountStatusIntent(question,route)||accountStatusContextQuestion?.(question,history)||learningEntryIntent(question,route)||catalogDetailIntent(question,route)||isElearningCatalogPageQuestion(question,route)||isElearningMetadataQuestion(question,route)||parseExplicitAccountAction(question)||dtmAssignmentListSelection(question,route)||dtmMaterialIntent(question,route)||isInternshipEvidenceQuestion(question,route,history)||isStudentLeaveEvidenceQuestion(question,route,history)||isVenueRequestQuestion(question,route,history)||isDtmAssignmentEvidenceQuestion(question,route,history)||isAidPaymentsScopeQuestion(question,route,history)
@@ -186,8 +194,8 @@ export async function askSchoolAffairsAssistant(expectedUserId: string, question
   return askVerifiedAccount(accessToken,question,history,signal,images,route,onProgress,transport);
 }
 
-async function askVerifiedAccount(accessToken:string, question:string, history:Array<{role:string;content:string}>, signal:AbortSignal|undefined, images:Array<{name:string;dataUrl:string}>, route:string, onProgress:((step:AssistantProgress)=>void)|undefined, transport?:AssistantTransport) {
-  const response = await assistantFetch('/api/affairs-assistant', {
+async function askVerifiedAccount(accessToken:string, question:string, history:Array<{role:string;content:string}>, signal:AbortSignal|undefined, images:Array<{name:string;dataUrl:string}>, route:string, onProgress:((step:AssistantProgress)=>void)|undefined, transport?:AssistantTransport, endpoint='/api/affairs-assistant') {
+  const response = await assistantFetch(endpoint, {
     method:'POST', signal, headers:{'Content-Type':'application/json',Authorization:`Bearer ${accessToken}`},
     body:JSON.stringify({question:question.trim(),history:assistantContext(history),images,route,stream:Boolean(onProgress)}),
   },transport);

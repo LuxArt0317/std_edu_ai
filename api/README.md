@@ -182,3 +182,7 @@ Issue #121: semantic social-conversation routing acknowledges user self-reports 
 The loopback development server serves [Application APIs](http://127.0.0.1:5173/api-docs/) and [Chatbot tools](http://127.0.0.1:5173/api-docs/tools) as separate Swagger views. The specs are downloadable from `/api-docs/openapi.json` and `/api-docs/tools.json`. Assets are served locally.
 
 The application view documents direct HTTP endpoints and allows trying GET requests with the appropriate existing bearer token. Swagger does not persist the token. The chatbot view describes the authenticated tool gateway, its review and confirmation envelope, and operation schemas from the generated tool catalog. Its request buttons are disabled. In-process assistant capabilities such as indexed website search and evidence verification do not have separate public endpoints.
+
+### Campus chat access
+
+The website defaults to `POST /api/affairs-assistant?workflow=hosted`. Hosted, original campus chat, and conversation-update requests require a verified School Affairs Google bearer session before model work. Public school news and the model options catalog remain available.

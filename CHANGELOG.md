@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Default campus chat to Hosted OpenAI Agents and require School Affairs sign-in for chat and conversation updates (#189).
+
 - List imported Moodle quizzes by course and link saved attempts to their reviews (#138).
 
 - List saved Moodle assignments and submission statuses across imported courses or within one course (#138).

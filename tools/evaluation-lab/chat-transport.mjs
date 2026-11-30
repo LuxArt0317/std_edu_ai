@@ -8,7 +8,8 @@ export function createLabChatTransport({model,reasoning,hosted=false,authorizati
     const headers=new Headers(init.headers);if(hosted&&authorization)headers.set('Authorization',authorization);headers.set('X-STU-Evaluation-Model',model);headers.set('X-STU-Evaluation-Reasoning',reasoning);
     // Hosted evaluation endpoints require the existing admin identity; supplied
     // only as a transport header, never placed in the model request body.
-    const target=hosted?'/api/affairs-data?resource=evaluation-lab&op='+operation:requested;
+    const workflow=operation==='run-account'&&url.searchParams.get('workflow')==='hosted'?'&workflow=hosted':'';
+    const target=hosted?'/api/affairs-data?resource=evaluation-lab&op='+operation+workflow:requested;
     onDispatch(url.pathname);
     const response=await fetcher(target,{...init,headers});
     if(response.ok&&response.headers.get('X-STU-Evaluation-Model')!==model)throw Error('The API did not acknowledge the selected model.');

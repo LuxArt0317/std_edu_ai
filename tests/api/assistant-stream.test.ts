@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import publicHandler from '../../api/research-assistant.ts';
+import publicHandler from '../../server/researchAssistantHandler.js';
 import {readAssistantReply} from '../../src/services/assistantStreamReader.js';
 
 test('directory lookup streams observed work before the final sourced answer', async()=>{

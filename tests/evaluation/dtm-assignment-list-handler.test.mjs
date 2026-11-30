@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {bindDtmAssignmentListReadback,dtmAssignmentListDispatch,dtmAssignmentListFamilies,dtmAssignmentListLiveCases,dtmAssignmentListLiveFixture,dtmAssignmentListExpectedReadCounts,gradeDtmAssignmentListLiveCase} from './dtm-assignment-list-live.mjs';
 import {readReply} from './run.mjs';
 import {createAffairsAssistantHandler} from '../../api/affairs-assistant.ts';
-import research from '../../api/research-assistant.ts';
+import research from '../../server/researchAssistantHandler.js';
 import {dtmAssignmentListSelection} from '../../server/dtmAssignmentListIntent.js';
 import {dtmAssignmentListCases,dtmAssignmentListFixture} from './dtm-assignment-list-cases.mjs';
 import {gradeCase} from './grading.mjs';
