@@ -9,24 +9,73 @@ async function request(userId:string,path:string,signal?:AbortSignal,body?:strin
  const response=await fetch(path,{signal:boundedSignal,method:body?'POST':'GET',headers:{Authorization:'Bearer '+data.session.access_token,...(body?{'Content-Type':'application/json'}:{})},body});
  const value=await response.json();if(!response.ok)throw Error(value.error||'Could not load Moodle content.');return value;
 }
-export function useImportedMoodle(userId:string,coverage=false){
+export function useImportedMoodle(userId:string,coverage=false,revision=0){
  const [state,setState]=useState<{userId:string;data:ImportedLibrary}>();
- useEffect(()=>{const controller=new AbortController();void request(userId,'/api/affairs-data?scope=dtm-library'+(coverage?'&view=coverage':''),controller.signal).then(data=>{if(!controller.signal.aborted)setState({userId,data});}).catch(()=>{});return()=>controller.abort();},[userId,coverage]);
+ useEffect(()=>{const controller=new AbortController();void request(userId,'/api/affairs-data?scope=dtm-library'+(coverage?'&view=coverage':''),controller.signal).then(data=>{if(!controller.signal.aborted)setState({userId,data});}).catch(()=>{});return()=>controller.abort();},[userId,coverage,revision]);
  return state?.userId===userId?state.data:undefined;
 }
 export function DtmImport({userId}:{userId:string}){
- const library=useImportedMoodle(userId,true);
+ const [revision,setRevision]=useState(0);
+ const [activityType,setActivityType]=useState('');
+ const [courseFilter,setCourseFilter]=useState('');
+ const library=useImportedMoodle(userId,true,revision);
  const [value,setValue]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
- return <main className="dtm"><h1>Moodle content import</h1><p>Imports into the private local database for this signed-in account.</p>
+ const pending=library?.pending??[];
+ const kinds=[...new Set(pending.flatMap(item=>{const kind=/^\/mod\/([^/]+)\//u.exec(item.sourceKey)?.[1];return kind?[kind]:[];}))].sort();
+ const matches=pending.filter(item=>(!activityType||item.sourceKey.startsWith('/mod/'+activityType+'/'))&&
+   (!courseFilter||item.courseId===courseFilter));
+ return <main className="dtm"><h1>Moodle content import</h1><p>Imports captured pages into the private Moodle library for this signed-in account.</p>
  <label>Captured Moodle JSON<textarea aria-label="Captured Moodle JSON" value={value} onChange={e=>setValue(e.target.value)} rows={12}/></label>
- <button disabled={busy||!value} onClick={async()=>{setBusy(true);setStatus('Importing…');try{JSON.parse(value);const result=await request(userId,'/__dtm_library/import',undefined,value) as unknown as {courses:number;pages:number};setStatus(`Saved ${result.courses} courses and ${result.pages} pages.`);setValue('');}catch(e){setStatus(e instanceof Error?e.message:'Import failed.');}finally{setBusy(false);}}}>Import captured content</button><p role="status">{status}</p><Link to="/dtm">Open Moodle</Link>
+ <button disabled={busy||!value} onClick={async()=>{setBusy(true);setStatus('Importing…');try{JSON.parse(value);const result=await request(userId,'/__dtm_library/import',undefined,value) as unknown as {courses:number;pages:number};setStatus(`Saved ${result.courses} courses and ${result.pages} pages.`);setValue('');setRevision(current=>current+1);}catch(e){setStatus(e instanceof Error?e.message:'Import failed.');}finally{setBusy(false);}}}>Import captured content</button><p role="status">{status}</p><Link to="/dtm">Open Moodle</Link>
  <details><summary>Captured course metadata</summary><ul>{library?.courses.map(c=><li key={c.id} data-course={JSON.stringify(c)}>{c.title} · {c.term}</li>)}</ul></details>
- <details><summary>Remaining activity pages · {library?.pending?.length??0}</summary><ul>{library?.pending?.map(p=><li key={p.sourceKey}><a data-course-id={p.courseId} href={'https://dtm.stu.edu.tw'+p.sourceKey}>{p.title}</a></li>)}</ul></details></main>;
+ <details><summary>Remaining activity pages · {library ? pending.length : 'Loading…'}</summary>
+  <label> Activity type <select value={activityType} onChange={event=>setActivityType(event.target.value)}>
+   <option value="">All activity types</option>
+   {kinds.map(kind=><option key={kind} value={kind}>{kind}</option>)}
+  </select></label>
+  <label> Course <select value={courseFilter} onChange={event=>setCourseFilter(event.target.value)}>
+   <option value="">All courses</option>
+   {library?.courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}
+  </select></label>
+  <p aria-live="polite">{matches.length} matching pages</p>
+  <ul>{matches.map(p=><li key={p.courseId+':'+p.sourceKey}><a data-course-id={p.courseId} href={'https://dtm.stu.edu.tw'+p.sourceKey}>{p.title}</a></li>)}</ul>
+ </details></main>;
 }
 const key=(url:string)=>{const u=new URL(url,'https://dtm.stu.edu.tw');u.searchParams.sort();return u.pathname+u.search;};
-function ImportedLink({url,title,courseId}:{page:ImportedPage;url:string;title:string;courseId:string}){
- const u=new URL(url);if(u.hostname==='dtm.stu.edu.tw'&&!/sesskey|token|logout/.test(url))return <Link to={'/dtm/course/import-'+courseId+'?source='+encodeURIComponent(key(url))}>{title}</Link>;
+function ImportedLink({url,title,courseId}:{url:string;title:string;courseId:string}){
+ const u=new URL(url);if(u.hostname==='dtm.stu.edu.tw'&&!u.pathname.startsWith('/pluginfile.php/')&&!/sesskey|token|logout/.test(url))return <Link to={'/dtm/course/import-'+courseId+'?source='+encodeURIComponent(key(url))}>{title}</Link>;
  return <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>;
+}
+function ImportedAssignment({page,courseId,introduction}:{page:ImportedPage;courseId:string;introduction:string}){
+ const attachments=page.links.filter(link=>new URL(link.url).pathname.includes('/mod_assign/introattachment/'));
+ const submissions=page.links.filter(link=>new URL(link.url).pathname.includes('/assignsubmission_file/submission_files/'));
+ const otherLinks=page.links.filter(link=>!attachments.includes(link)&&!submissions.includes(link));
+ const submissionNames=new Set(submissions.map(link=>link.title.trim()));
+ return <article className="dtm-imported-assignment" aria-label="Imported Moodle assignment">
+  <header><h2>{page.title||page.text.split('\n')[0]}</h2>
+   {page.capturedAt&&<p>Saved Moodle view · <time dateTime={page.capturedAt}>{page.capturedAt.slice(0,10)}</time></p>}
+  </header>
+  {(introduction||!page.tables.length)&&<div className="dtm-imported-text">{introduction||page.text}</div>}
+  {attachments.length>0&&<section><h3>作業附件 · Assignment attachments</h3><ul>{attachments.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId}/></li>)}</ul></section>}
+  {page.tables.map((table,index)=>{
+   const title=table.some(row=>/^(?:繳交狀態|submission status)$/iu.test(row[0]?.trim()??''))?'繳交狀態 · Submission status':
+    table.some(row=>/^(?:成績|grade)$/iu.test(row[0]?.trim()??''))?'回饋 · Feedback':'作業詳情 · Assignment details';
+   return <section key={index}><div className="dtm-literal-grade-scroll"><table className="dtm-literal-grade-table">
+    <caption>{title}</caption><tbody>{table.map(([label,...values],rowIndex)=>{
+     // Moodle nests its file tree inside the status table. The import also captures those nested rows.
+     const content=values.map(value=>value.trim()).filter(Boolean);
+     const fileRow=content.length>0&&content.every(value=>submissionNames.has(value));
+     if(fileRow&&!label?.trim())return null;
+     return <tr key={rowIndex}><th scope="row">{label}</th><td>{
+      fileRow?<a href="#dtm-imported-submitted-files">View submitted files</a>:values.join(' ')
+     }</td></tr>;
+    })}</tbody>
+   </table></div></section>;
+  })}
+  {submissions.length>0&&<section id="dtm-imported-submitted-files"><h3>提交檔案 · Submitted files</h3><ul>{submissions.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId}/></li>)}</ul></section>}
+  {otherLinks.length>0&&<section><h3>相關連結 · Related links</h3><ul>{otherLinks.map((link,index)=><li key={index}><ImportedLink url={link.url} title={link.title||link.url} courseId={courseId}/></li>)}</ul></section>}
+  <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle for current status or submission changes</a></p>
+ </article>;
 }
 export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId:string;view?:string}){
  const {search}=useLocation(),source=new URLSearchParams(search).get('source');
@@ -47,11 +96,13 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
   </div>;
  }
  const coursePage=key(page.url).startsWith('/course/view.php');
+ const assignmentPage=key(page.url).startsWith('/mod/assign/view.php?');
  const introduction=page.tables.length?page.text.slice(0,page.text.indexOf(page.tables[0]?.[0]?.[0]||'\0')).trim().split('\n').slice(1).join('\n').trim():'';
+ if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} introduction={introduction}/>;
  return <div className="dtm-imported-content">
- {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink page={page} url={a.url} title={a.title} courseId={courseId}/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
+ {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink url={a.url} title={a.title} courseId={courseId}/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
  <><h2>{page.text.split('\n')[0]||page.title}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
- <ul>{page.links.map((l,i)=><li key={i}><ImportedLink page={page} url={l.url} title={l.title||l.url} courseId={courseId}/></li>)}</ul></>}
+ <ul>{page.links.map((l,i)=><li key={i}><ImportedLink url={l.url} title={l.title||l.url} courseId={courseId}/></li>)}</ul></>}
  </div>;
 }
 
