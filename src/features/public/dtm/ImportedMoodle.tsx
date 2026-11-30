@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Link,useLocation} from 'react-router';
 import {ImportedMoodleReplies} from './ImportedMoodleReplies';
+import {ImportedMoodleSubmission} from './ImportedMoodleSubmission';
 import {affairsClient} from '../affairs/authClient';
 import type {ImportedAsset,ImportedLibrary,ImportedPage} from '../../../../server/local-dtm/store.js';
 
@@ -83,7 +84,7 @@ function ImportedLink({url,title,courseId,local=false,asset}:{url:string;title:s
  }
  return <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>;
 }
-function ImportedAssignment({page,courseId,introduction,assets}:{page:ImportedPage;courseId:string;introduction:string;assets:Map<string,ImportedAsset>}){
+function ImportedAssignment({page,courseId,userId,introduction,assets}:{page:ImportedPage;courseId:string;userId:string;introduction:string;assets:Map<string,ImportedAsset>}){
  const attachments=page.links.filter(link=>new URL(link.url).pathname.includes('/mod_assign/introattachment/'));
  const submissions=page.links.filter(link=>new URL(link.url).pathname.includes('/assignsubmission_file/submission_files/'));
  const otherLinks=page.links.filter(link=>!attachments.includes(link)&&!submissions.includes(link));
@@ -111,7 +112,8 @@ function ImportedAssignment({page,courseId,introduction,assets}:{page:ImportedPa
   })}
   {submissions.length>0&&<section id="dtm-imported-submitted-files"><h3>提交檔案 · Submitted files</h3><ul>{submissions.map(link=><li key={link.url}><ImportedLink {...link} courseId={courseId} asset={assets.get(link.url)}/></li>)}</ul></section>}
   {otherLinks.length>0&&<section><h3>相關連結 · Related links</h3><ul>{otherLinks.map((link,index)=><li key={index}><ImportedLink url={link.url} title={link.title||link.url} courseId={courseId} asset={assets.get(link.url)}/></li>)}</ul></section>}
-  <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle for current status or submission changes</a></p>
+  <ImportedMoodleSubmission key={userId+courseId+page.url} userId={userId} courseId={courseId} assignment={key(page.url)}/>
+  <p><a href={page.url} target="_blank" rel="noreferrer">Open in university Moodle for university submission status</a></p>
  </article>;
 }
 export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId:string;view?:string}){
@@ -182,7 +184,7 @@ export function DtmImportedCourse({userId,courseId,view}:{userId:string;courseId
  }
  const assignmentPage=key(page.url).startsWith('/mod/assign/view.php?');
  const introduction=page.tables.length?page.text.slice(0,page.text.indexOf(page.tables[0]?.[0]?.[0]||'\0')).trim().split('\n').slice(1).join('\n').trim():'';
- if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} introduction={introduction} assets={assets}/>;
+ if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} userId={userId} introduction={introduction} assets={assets}/>;
  return <div className="dtm-imported-content">
  {coursePage?<><h2>本週大綱</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
  <><h2>{page.text.split('\n')[0]||page.title}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
