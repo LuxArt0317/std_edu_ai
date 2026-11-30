@@ -1667,3 +1667,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Lift the tool-call, tool timeout, question rate, prompt length, attachment-count, queue and history-count caps.
 - [x] Keep API payload and hosting safeguards and verify long saved conversations with local PostgreSQL.
 - [ ] Apply the conversation migration on the deployment database and verify the production rollout.
+
+## [Issue #193] Restore production browser favicon
+
+- [x] Diagnose the live homepage and standard browser icon URL.
+- [x] Restore mirror icon declarations and verify the ICO fallback locally.
+- [ ] Verify the Vercel release on stu.best.

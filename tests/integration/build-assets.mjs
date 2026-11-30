@@ -13,6 +13,15 @@ assert.doesNotMatch(publicHome, /data-stu-boot/, 'The public homepage must not d
 assert.match(publicHome, /class="stu-assistant-toggle"/, 'The public homepage must expose the campus assistant.')
 assert.match(publicHome, /class="stu-assistant-frame"/, 'The campus assistant must share the copied page without wrapping it.')
 assert.ok(fs.existsSync(path.join(outputDirectory, 'direct-school-assistant.js')), 'The assistant bridge must ship with the copied pages.')
+assert.match(publicHome, /<link rel="icon"[^>]*href="\/favicon\.png"/, 'The copied homepage must declare the browser icon.')
+assert.match(publicHome, /<link rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png"/, 'The copied homepage must declare the Apple touch icon.')
+const fallbackIcon = fs.readFileSync(path.join(outputDirectory, 'favicon.ico'))
+assert.equal(fallbackIcon.subarray(0, 6).toString('hex'), '000001000100', 'The favicon fallback must be a real ICO file.')
+for (const icon of ['favicon.png', 'apple-touch-icon.png']) {
+  const bytes = fs.readFileSync(path.join(outputDirectory, icon))
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${icon} must be a real PNG file.`)
+}
+
 
 const html = fs.readFileSync(htmlPath, 'utf8')
 const entryPath = html.match(/<script[^>]+src="([^"]+\.js)"/)?.[1]
