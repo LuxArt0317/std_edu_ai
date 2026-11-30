@@ -1696,3 +1696,10 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Import the activity records, 12 distinct files and searchable text, including the scanned PDF.
 - [x] Apply the narrowly scoped PowerPoint asset migration and verify signed-in downloads, bytes and guest denial.
 - [ ] Verify the PowerPoint publisher Git release and continue the remaining source inventory.
+
+## [Issue #138] Import the current internship syllabus and verify Statistics gaps
+
+- [x] Confirm the original internship syllabus and publish its searchable text and ODT.
+- [x] Verify all ten Statistics course destinations and record the unfulfilled source gaps.
+- [ ] Obtain usable source copies for the nine Statistics activity links and the textbook.
+- [ ] Verify the publisher release and continue other courses while the Statistics sources are unavailable.

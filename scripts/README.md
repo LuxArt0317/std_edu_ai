@@ -79,3 +79,11 @@ The local API adapter optionally verifies a private grading request’s existing
 For an original PDF or UTF-8 CSV downloaded through a Moodle-linked Drive preview, run `publish-moodle-asset.mjs` with the course ID, Moodle activity URL, exact Drive preview URL and absolute file path. The verified project and expected owner come from `MOODLE_CAPTURE_PROJECT_REF` and `MOODLE_CAPTURE_OWNER_EMAIL` in the operator environment. The activity must already contain that link in the owner's cloud library. The script verifies the private storage readback and the registered metadata.
 
 For a linked Slides presentation, download its PowerPoint export and pass the exact query-free Google Slides edit URL as the source. The publisher requires an owner match, verifies the PowerPoint archive with `unzip`, and rejects macro-enabled exports.
+
+`publish-moodle-activity-pages.mjs` reads an owner-private JSON file with a
+`pages` array of captured Moodle URL activities for one course. It verifies the
+deployment project, the expected owner, and each source title against that
+owner's course outline. It defaults to a read-only dry run. Add `--apply` to
+insert missing details and verify the readback. Previously imported details
+are accepted only if their payloads match. Keep capture JSON and course files
+outside the repository.
