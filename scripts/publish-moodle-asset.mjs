@@ -22,7 +22,7 @@ const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pa
 if (!moodleFile && !externalFile) throw Error('Unsupported Moodle file link.');
 if (externalFile && !ownerEmail) throw Error('External file imports require the expected cloud account email.');
 const filename = externalFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt)$/iu.test(filename)) ||
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx)$/iu.test(filename)) ||
     (slidesFile && !/\.pptx$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
@@ -53,14 +53,14 @@ if (driveFile && /[.]csv$/iu.test(filename)) {
     throw Error('The downloaded Drive file is not a UTF-8 comma-delimited dataset.');
   }
 }
-if (slidesFile) {
-  if (!bytes.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'))) throw Error('The Slides export is not a PowerPoint package.');
+if (externalFile && /[.]pptx$/iu.test(filename)) {
+  if (!bytes.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'))) throw Error('The downloaded presentation is not a PowerPoint package.');
   const members = new Set(execFileSync('unzip', ['-Z1', file], {
     encoding: 'utf8', timeout: 5000, maxBuffer: 1024 * 1024,
   }).trimEnd().split('\n'));
   if (!members.has('[Content_Types].xml') || !members.has('ppt/presentation.xml') ||
       [...members].some(member => /vbaproject[.]bin$/iu.test(member))) {
-    throw Error('The Slides export is not a supported PowerPoint package.');
+    throw Error('The downloaded presentation is not a supported PowerPoint package.');
   }
 }
 if (driveFile && /[.]odt$/iu.test(filename)) {

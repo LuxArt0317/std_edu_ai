@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Preserve original PowerPoint files linked from Drive in the private Moodle library (#138).
+
 - Preserve linked OpenDocument course files and verify incremental private activity imports (#138).
 
 - Store original Drive PDFs and CSV datasets, plus PowerPoint exports from linked Google Slides activities in the private Moodle library (#138).

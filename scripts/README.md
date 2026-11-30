@@ -87,3 +87,7 @@ owner's course outline. It defaults to a read-only dry run. Add `--apply` to
 insert missing details and verify the readback. Previously imported details
 are accepted only if their payloads match. Keep capture JSON and course files
 outside the repository.
+
+Original PowerPoint files linked through a Drive preview use the same
+PowerPoint package checks as Slides exports and the same private download
+control. Pass the exact saved Drive preview URL and the original file.
