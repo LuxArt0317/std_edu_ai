@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { DtmAssignment, DtmCourse, DtmMaterial } from '@/services/schoolAffairsWorkspace';
 import { useAffairsAuth } from '../affairs/authContext';
-import { safeSchoolReturnPath, signOutAffairs, startGoogleSignIn } from '../affairs/authClient';
+import { safeSchoolReturnPath, saveDtmAccountLanguage, signOutAffairs, startGoogleSignIn } from '../affairs/authClient';
 import {learningLoginReturnFromQuery,legacyDtmWorkspacePath} from '../../../../server/learningEntryContract.js';
 import { useAffairsRecords } from '../affairs/useAffairsRecords';
 import { campusAssistantOpenEvent } from '../PublicAssistant';
@@ -23,7 +23,7 @@ import {DtmCourseResource} from './DtmCourseResource';
 import {DtmCourseContent} from './DtmCourseContent';
 import {useDtmCourseHeader} from './useDtmCourseHeader';
 import { DtmDashboardLayout, type DtmDashboardConfiguration } from './DtmDashboardLayout';
-import { termLabel, useDtmLocale, type DtmLocale, type DtmTranslate } from './locale';
+import { readDtmLocale, termLabel, useDtmLocale, type DtmLocale, type DtmTranslate } from './locale';
 import './digital-materials.css';
 
 const brand = '數位教材網 Digital Teaching Materials (教材上網平台)';
@@ -40,7 +40,8 @@ const dashboardSocials=[
 ] as const;
 
 type CourseHeader=Pick<DtmCourse,'id'|'title'|'code'|'term'>&Partial<Pick<DtmCourse,'sourceMode'>>;
-type DtmRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'materials'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean;resources?:boolean;forums?:boolean};
+type DtmWorkspaceRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'materials'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean;resources?:boolean;forums?:boolean};
+type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'};
 function dtmRoute(pathname:string):DtmRoute {
   const path = pathname.replace(/^\/school-sites\/dtm\.stu\.edu\.tw/,'/dtm').replace(/\/$/,'');
   if (path==='/dtm/login'||path==='/dtm/login/index.php') return {mode:'login'};
@@ -50,6 +51,7 @@ function dtmRoute(pathname:string):DtmRoute {
   if (path==='/dtm/quizzes') return {mode:'quizzes'};
   if (path==='/dtm/materials') return {mode:'materials'};
   if (path==='/dtm/grades') return {mode:'grades'};
+  if (path==='/dtm/preferences') return {mode:'preferences'};
   const overview=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/grades\/overview$/.exec(path);
   if(overview)return {mode:'course',id:overview[1],view:'grades',gradeReportView:'overview'};
   const material=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/material\/([a-zA-Z0-9-]+)$/.exec(path);
@@ -241,7 +243,7 @@ function DtmHome({courses,t}:{courses:DtmCourse[];t:DtmTranslate}) {
   </>;
 }
 
-function WorkspaceHeader({route,course,assignment,material,displayName,t,dashboardConfiguration}:{route:DtmRoute;course?:CourseHeader;assignment?:DtmAssignment;material?:Pick<DtmMaterial,'id'|'title'>;displayName:string;t:DtmTranslate;dashboardConfiguration?:DtmDashboardConfiguration|null}) {
+function WorkspaceHeader({route,course,assignment,material,displayName,t,dashboardConfiguration}:{route:DtmWorkspaceRoute;course?:CourseHeader;assignment?:DtmAssignment;material?:Pick<DtmMaterial,'id'|'title'>;displayName:string;t:DtmTranslate;dashboardConfiguration?:DtmDashboardConfiguration|null}) {
   return <>
     {route.mode==='dashboard'?<header className="dtm-dashboard-header">
       <span className="dtm-dashboard-avatar"><img className="dtm-avatar" src="/dtm-theme/user-large.png" alt="" width="100" height="100"/></span><h1>{displayName}</h1>
@@ -287,7 +289,7 @@ function ImportedParticipants({course,displayName,t}:{course:CourseHeader&{instr
 }
 
 function SignedInWorkspace({userId,route,t,hash,displayName,creatingCourse,onCreatingCourseChange}:{
-  userId:string;route:DtmRoute;t:DtmTranslate;hash:string;displayName:string;
+  userId:string;route:DtmWorkspaceRoute;t:DtmTranslate;hash:string;displayName:string;
   creatingCourse:boolean;onCreatingCourseChange:(open:boolean)=>void;
 }) {
   const {snapshot:loadedSnapshot,error,loading,refresh}=useAffairsRecords(userId);
@@ -358,12 +360,60 @@ function SignedInWorkspace({userId,route,t,hash,displayName,creatingCourse,onCre
   </>;
 }
 
+function DtmPreferences({userId,locale,onSaved,t}:{userId:string;locale:DtmLocale;onSaved:(locale:DtmLocale)=>void;t:DtmTranslate}) {
+  const [choice,setChoice]=useState(locale);
+  const [saving,setSaving]=useState(false);
+  const [status,setStatus]=useState<'idle'|'saved'|'error'>('idle');
+
+  async function save() {
+    if(saving)return;
+    setSaving(true);
+    setStatus('idle');
+    try {
+      await saveDtmAccountLanguage(userId,choice);
+      onSaved(choice);
+      setStatus('saved');
+    } catch {
+      setStatus('error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <>
+    <h1>{t('偏好','Preferences')}</h1>
+    <section className="dtm-card" aria-labelledby="dtm-preferred-language">
+      <h2 id="dtm-preferred-language">{t('偏愛的語言','Preferred language')}</h2>
+      <p>{t('此設定套用於已登入的 stu.best Moodle。','This preference follows your stu.best Moodle account.')}</p>
+      <form className="flex flex-wrap items-center gap-3 py-2" onSubmit={event=>{event.preventDefault();void save();}}>
+        <label className="dtm-language">
+          <span className="sr-only">{t('偏愛的語言','Preferred language')}</span>
+          <select value={choice} disabled={saving} onChange={event=>{
+            const value=readDtmLocale(event.target.value);
+            if(value){setChoice(value);setStatus('idle');}
+          }}>
+            <option value="zh-Hant" lang="zh-Hant">正體中文</option>
+            <option value="en" lang="en">English</option>
+          </select>
+        </label>
+        <Button type="submit" disabled={saving}>{saving?t('儲存中…','Saving…'):t('儲存','Save')}</Button>
+      </form>
+      {status==='saved'&&<p role="status">{t('已儲存語言偏好。','Language preference saved.')}</p>}
+      {status==='error'&&<p role="alert">{t('無法儲存語言偏好。請再試一次。','Could not save your language preference. Please try again.')}</p>}
+    </section>
+    <p><OfficialLink href={official+'user/preferences.php'} icon>{t('開啟校方 Moodle 偏好','University Moodle preferences')}</OfficialLink></p>
+  </>;
+}
+
 export default function DigitalMaterials() {
   const {pathname,search,hash}=useLocation();
   const route=dtmRoute(pathname);
   const navigate=useNavigate();
   const {user,loading}=useAffairsAuth();
-  const {locale,changeLocale,t}=useDtmLocale();
+  const metadataLocale=readDtmLocale(user?.user_metadata?.stu_dtm_locale);
+  const [savedLanguage,setSavedLanguage]=useState<{userId:string;locale:DtmLocale}>();
+  const preferred=savedLanguage&&savedLanguage.userId===user?.id?savedLanguage.locale:metadataLocale;
+  const {locale,changeLocale,clearLocaleOverride,t}=useDtmLocale(user?.id,preferred);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [creatingCourseFor,setCreatingCourseFor]=useState<string|null>(null);
@@ -419,6 +469,7 @@ export default function DigitalMaterials() {
             <DropdownMenuItem asChild><Link to="/dtm/materials">{t('我的教材','My course materials')}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/dtm/grades">{t('我的成績','My grades')}</Link></DropdownMenuItem>
             <DropdownMenuItem onSelect={()=>window.dispatchEvent(new Event(campusAssistantOpenEvent))}>{t('校園助理','Campus assistant')}</DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/dtm/preferences">{t('偏好','Preferences')}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/school-affairs/privacy">{t('帳號與隱私','Account and privacy')}</Link></DropdownMenuItem>
             <DropdownMenuItem onSelect={()=>void signOut()} disabled={busy}><LogOut size={16}/>{t('登出','Sign out')}</DropdownMenuItem>
           </DropdownMenuContent>
@@ -436,7 +487,8 @@ export default function DigitalMaterials() {
         <Button size="lg" onClick={()=>void signIn()} disabled={busy}><img src="/auth/google-g.png" alt="" width="20" height="20"/>{busy?t('連線中…','Opening Google…'):'Continue with Google'}</Button>
         <p className="dtm-note">{t('校方教材與正式成績請使用校方數位教材網。','Use university Moodle for official materials and grades.')}</p>
         <p><OfficialLink href={official} icon>{t('開啟校方 Moodle','Open university Moodle')}</OfficialLink> · <Link to="/school-affairs/login">{t('校務系統','School Affairs')}</Link></p>
-      </section>:<SignedInWorkspace key={user.id} userId={user.id} route={route} t={t} hash={hash} displayName={displayName}
+      </section>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
+        onSaved={next=>{clearLocaleOverride();setSavedLanguage({userId:user.id,locale:next});}}/>:<SignedInWorkspace key={user.id} userId={user.id} route={route} t={t} hash={hash} displayName={displayName}
         creatingCourse={creatingCourseFor===user.id} onCreatingCourseChange={open=>setCreatingCourseFor(open?user.id:null)}/>}
     </main>
     {user&&route.mode==='dashboard'?<footer className="dtm-footer dtm-dashboard-footer">

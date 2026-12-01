@@ -45,3 +45,5 @@ The local owner-scoped SQLite library overlays captured courses in navigation an
 Initial saved coverage is 47 owned course pages, all 47 user-grade reports, 694 activity listings and 20 linked activity details. The remaining 661 linked activity pages, external teaching files, embedded media, forum threads and further site pages are not yet a complete copy. Codex browser transport failed during capture; browser-based final UI parity remains unverified. The importer exposes a database-derived remaining queue for resuming safely.
 
 Imported URL activities display their stored title above the description. Imported slide text supports both saved slide header formats, showing the original file control before the slide sections.
+
+The signed-in Preferences page saves the selected display language in the current stu.best account. A signed-in reload reads it through the verified account. The header selector still supports a browser language override. Other university preference settings are available through the linked Moodle preferences page.
