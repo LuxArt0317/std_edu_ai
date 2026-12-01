@@ -47,3 +47,5 @@ Initial saved coverage is 47 owned course pages, all 47 user-grade reports, 694 
 Imported URL activities display their stored title above the description. Imported slide text supports both saved slide header formats, showing the original file control before the slide sections.
 
 The signed-in Preferences page saves the selected display language in the current stu.best account. A signed-in reload reads it through the verified account. The header selector still supports a browser language override. Other university preference settings are available through the linked Moodle preferences page.
+
+The Moodle notification bell opens a preview of the signed-in account’s stu.best notifications. The full page lists them in date order, supports paging, and marks one or all existing unread notices as read. Reads and updates use the existing recipient policies. The separate university inbox link opens Moodle’s own notifications.
