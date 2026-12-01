@@ -35,6 +35,8 @@
 
 - Search saved Moodle materials across imported courses and distinguish saved pages from upstream links (#138).
 
+- Browse and search saved forums within an imported Moodle course (#138).
+
 - Keep public comparisons on the same grade lookup as standalone questions, including retry follow-ups (#161).
 
 - Show a circular conversation context meter in the Campus Assistant composer (#162).
