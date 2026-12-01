@@ -22,7 +22,7 @@ const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pa
 if (!moodleFile && !externalFile) throw Error('Unsupported Moodle file link.');
 if (externalFile && !ownerEmail) throw Error('External file imports require the expected cloud account email.');
 const filename = externalFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx|zip)$/iu.test(filename)) ||
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx|zip|ppt)$/iu.test(filename)) ||
     (slidesFile && !/\.pptx$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
@@ -63,6 +63,15 @@ if (driveFile && /[.]zip$/iu.test(filename)) {
   }).trimEnd().split('\n');
   if (!entries.length || entries.some(entry => !entry || /(?:^[/]|^[A-Za-z]:|[\x00-\x1f\x7f\\]|(?:^|[/])[.]{2}(?:[/]|$))/u.test(entry))) {
     throw Error('The ZIP archive contains an unsupported entry path.');
+  }
+}
+if (driveFile && /[.]ppt$/iu.test(filename)) {
+  // Confirm the compound file type without opening it in an office application.
+  if (!bytes.subarray(0, 8).equals(Buffer.from('d0cf11e0a1b11ae1', 'hex')) ||
+      execFileSync('file', ['-b', '--mime-type', file], {
+        encoding: 'utf8', timeout: 5000, maxBuffer: 1024,
+      }).trim() !== 'application/vnd.ms-powerpoint') {
+    throw Error('The downloaded course presentation is not a legacy PowerPoint file.');
   }
 }
 if (externalFile && /[.]pptx$/iu.test(filename)) {
