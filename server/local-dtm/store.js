@@ -217,7 +217,7 @@ export async function readLibrary(account,query={}){
  if(query.view==='assets'){
   if(!query.course_id||Object.keys(query).some(key=>!['scope','view','course_id'].includes(key)))
    throw Object.assign(Error('Choose an imported course for file lookup.'),{status:400});
-  const params=new URLSearchParams({course_id:'eq.'+query.course_id,select:'source_url,filename,storage_path'});
+  const params=new URLSearchParams({course_id:'eq.'+query.course_id,select:'source_url,filename,storage_path,byte_size'});
   const response=await fetch(postgresProject(account)+'/rest/v1/moodle_library_assets?'+params,{
    redirect:'error',signal:AbortSignal.timeout(8000),headers:{apikey:account.key,Authorization:'Bearer '+account.token},
   });
