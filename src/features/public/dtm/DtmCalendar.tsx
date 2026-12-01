@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useAffairsRecords } from '../affairs/useAffairsRecords';
 import { requestImportedMoodle } from './ImportedMoodle';
+import { DtmPersonalEventEditor, personalEventOnDay, useDtmPersonalEvents, type PersonalEvent } from './DtmPersonalEvents';
 import { taipeiDateTimeInput, type DtmTranslate } from './locale';
 
 type Kind = 'assignment' | 'opens' | 'closes';
@@ -47,6 +48,9 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [personalRevision, setPersonalRevision] = useState(0);
+  const [editor, setEditor] = useState<{date: string; event?: PersonalEvent}>();
+  const personal = useDtmPersonalEvents(userId, month, personalRevision);
   const [saved, setSaved] = useState<{ key: string; assignments: Read; quizzes: Read }>();
   const tracker = useAffairsRecords(userId);
   const key = JSON.stringify([userId, month, revision]);
@@ -86,16 +90,19 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
     const next = new Date(Date.UTC(year, index + delta, 1)).toISOString().slice(0, 7);
     setMonth(next);
     setSelected(null);
+    setEditor(undefined);
   }
   const displayed = selected ? byDay.get(selected) ?? [] : events;
-  const failed = current?.assignments.failed || current?.quizzes.failed || Boolean(tracker.error);
+  const personalRows = personal?.rows ?? [];
+  const personalDisplayed = selected ? personalRows.filter(event => personalEventOnDay(event, selected)) : personalRows;
+  const failed = current?.assignments.failed || current?.quizzes.failed || Boolean(tracker.error) || personal?.failed;
   return <>
     <h1>{t('行事曆', 'Calendar')}</h1>
     <section className="dtm-card" aria-label={t('Moodle 月曆', 'Moodle month calendar')}>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" disabled={month === '2000-01'} onClick={() => move(-1)}>{t('上個月', 'Previous month')}</Button>
         <h2 className="grow" aria-live="polite">{monthLabel}</h2>
-        <Button type="button" size="sm" variant="outline" onClick={() => {setMonth(today.slice(0, 7));setSelected(today);}}>{t('今天', 'Today')}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => {setMonth(today.slice(0, 7));setSelected(today);setEditor(undefined);}}>{t('今天', 'Today')}</Button>
         <Button type="button" size="sm" variant="outline" disabled={month === '2100-12'} onClick={() => move(1)}>{t('下個月', 'Next month')}</Button>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1" aria-label={monthLabel}>
@@ -105,7 +112,7 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
         {Array.from({length: first.getUTCDay()}, (_, day) => <span key={'space-' + day} aria-hidden="true"/>)}
         {Array.from({length: days}, (_, day) => {
           const date = month + '-' + String(day + 1).padStart(2, '0');
-          const count = byDay.get(date)?.length ?? 0;
+          const count = (byDay.get(date)?.length ?? 0) + personalRows.filter(event => personalEventOnDay(event, date)).length;
           return <button key={date} type="button" onClick={() => setSelected(date === selected ? null : date)}
             aria-label={dayLabel(date) + (count ? ' · ' + t('活動 ', 'Events ') + count : '')} aria-current={date === today ? 'date' : undefined}
             aria-pressed={date === selected} className="flex min-h-11 min-w-0 flex-col items-center justify-center rounded border px-1 text-sm
@@ -116,12 +123,20 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
         })}
       </div>
       <p className="mt-3">{t('所有時間均為臺北時間。只列出已有日期的活動。', 'All times are in Taipei. Activities appear when a date is saved.')}</p>
-      {(!current || tracker.loading) && <p role="status">{t('載入行事曆…', 'Loading calendar…')}</p>}
+      {(!current || tracker.loading || !personal) && <p role="status">{t('載入行事曆…', 'Loading calendar…')}</p>}
       {failed && <p role="alert">{t('部分行事曆來源無法載入。', 'Some calendar sources could not be loaded.')} <Button
-        type="button" size="sm" variant="outline" onClick={() => {setRevision(value => value + 1);tracker.refresh();}}>{t('重試', 'Retry')}</Button></p>}
-      {(current?.assignments.incomplete || current?.quizzes.incomplete) &&
+        type="button" size="sm" variant="outline" onClick={() => {setRevision(value => value + 1);setPersonalRevision(value => value + 1);tracker.refresh();}}>{t('重試', 'Retry')}</Button></p>}
+      {(current?.assignments.incomplete || current?.quizzes.incomplete || personal?.incomplete) &&
         <p role="status">{t('此月份活動過多，僅顯示部分結果。', 'Only some events are shown for this month.')}</p>}
     </section>
+    {!editor && <div className="my-3">
+      <Button type="button" size="sm" onClick={() => setEditor({date: selected ?? (today.startsWith(month) ? today : month + '-01')})}>
+        {t('新增個人活動', 'New personal event')}
+      </Button>
+    </div>}
+    {editor && <DtmPersonalEventEditor key={editor.event?.id ?? 'new'} userId={userId} date={editor.date} event={editor.event} t={t}
+      onClose={() => {setEditor(undefined);setPersonalRevision(value => value + 1);}}
+      onSaved={() => {setEditor(undefined);setPersonalRevision(value => value + 1);}} />}
     <section className="dtm-card" aria-label={t('活動清單', 'Calendar events')}>
       <h2>{selected ? dayLabel(selected) : monthLabel}</h2>
       {selected && <Button variant="outline" size="sm" onClick={() => setSelected(null)}>{t('顯示整月', 'Show entire month')}</Button>}
@@ -132,7 +147,23 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
           <time dateTime={row.time + '+08:00'}>{dayLabel(row.time.slice(0, 10))} · {row.time.slice(11)}</time>
         </li>)}
       </ul>}
-      {current && !tracker.loading && displayed.length === 0 &&
+      {personalDisplayed.length > 0 && <>
+        <h3>{t('個人活動', 'Personal events')}</h3>
+        <ul className="divide-y">
+          {personalDisplayed.map(event => <li key={event.id} className="py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="break-words">{event.title}</strong>
+              <Button type="button" size="sm" variant="outline" disabled={Boolean(editor)}
+                aria-label={t('編輯 ', 'Edit ') + event.title}
+                onClick={() => setEditor({date: event.starts_taipei.slice(0, 10), event})}>{t('編輯', 'Edit')}</Button>
+            </div>
+            <div>{[event.starts_taipei, event.ends_taipei].filter((time): time is string => Boolean(time))
+              .map(time => dayLabel(time.slice(0, 10)) + ' · ' + time.slice(11, 16)).join(' – ')}</div>
+            {event.description && <p className="whitespace-pre-wrap break-words">{event.description}</p>}
+          </li>)}
+        </ul>
+      </>}
+      {current && personal && !tracker.loading && displayed.length === 0 && personalDisplayed.length === 0 &&
         <p>{t('此範圍沒有顯示活動。', 'No events to show for this date range.')}</p>}
       <p><a href={universityCalendar} target="_blank" rel="noopener noreferrer">{t('開啟校方 Moodle 行事曆', 'Open university Moodle calendar')}</a></p>
     </section>

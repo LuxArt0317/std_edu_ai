@@ -55,3 +55,5 @@ The signed-in Moodle profile shows verified stu.best account details, last stu.b
 The Moodle message icon opens the signed-in stu.best inbox and outgoing request history. Incoming entries are delivered portal messages addressed to the caller. Outgoing entries belong to the caller and pending requests can be cancelled using the existing policies. The university Moodle inbox is linked separately.
 
 The private Moodle Calendar combines dated personal assignment records with saved Moodle assignment and quiz dates. It supports month navigation and selecting one day. Activity links open the original record within stu.best. A separate link opens the university calendar.
+
+Calendar personal events are stored in the signed-in account’s private database rows. Add, edit, or delete them in the calendar. A personal event may span multiple days. Dates and times use Taipei wall time and are separate from university Moodle events.

@@ -158,3 +158,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #138: Implemented the Moodle message history and verified incoming/outgoing visibility, pending cancellation, and ownership boundaries with rolled-back fixtures.
 
 - #138: Added month navigation, Taipei date normalization, and date-scoped reads for the existing Moodle records and student assignment tracker.
+
+- #138: Added database-backed personal Moodle calendar events. Verified form rendering, Taipei date bounds, month overlap and owner-only permissions. Rolled back all test changes.

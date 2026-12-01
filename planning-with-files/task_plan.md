@@ -1752,3 +1752,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Add the month calendar and date-scoped reads for saved Moodle activities.
 - [ ] Verify the production release and signed-in rendering.
 - [ ] Compare university-only event controls and access once the official workspace is visible.
+
+## [Issue #138] Moodle personal calendar events
+
+- [x] Verify owner-only event CRUD, date limits and overlap in a rollback transaction.
+- [x] Add personal event controls and include them in the month and daily views.
+- [ ] Verify the migration and its frontend in production.

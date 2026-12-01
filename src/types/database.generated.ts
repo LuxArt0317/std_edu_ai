@@ -2652,6 +2652,32 @@ export type Database = {
           },
         ]
       }
+      dtm_personal_calendar_events: {
+        Row: {
+          description: string
+          ends_taipei: string | null
+          id: string
+          starts_taipei: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          description?: string
+          ends_taipei?: string | null
+          id?: string
+          starts_taipei: string
+          title: string
+          user_id?: string
+        }
+        Update: {
+          description?: string
+          ends_taipei?: string | null
+          starts_taipei?: string
+          title?: string
+        }
+        Relationships: []
+      }
       communication_requests: {
         Row: {
           approval_reason: string | null
