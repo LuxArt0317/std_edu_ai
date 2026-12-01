@@ -22,7 +22,7 @@ const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pa
 if (!moodleFile && !externalFile) throw Error('Unsupported Moodle file link.');
 if (externalFile && !ownerEmail) throw Error('External file imports require the expected cloud account email.');
 const filename = externalFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx)$/iu.test(filename)) ||
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx|zip)$/iu.test(filename)) ||
     (slidesFile && !/\.pptx$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
@@ -51,6 +51,18 @@ if (driveFile && /[.]csv$/iu.test(filename)) {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (text.includes('\0') || !text.split(/\r?\n/u, 1)[0].includes(',')) {
     throw Error('The downloaded Drive file is not a UTF-8 comma-delimited dataset.');
+  }
+}
+if (driveFile && /[.]zip$/iu.test(filename)) {
+  if (!bytes.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'))) {
+    throw Error('The downloaded course archive is not a ZIP file.');
+  }
+  // Read the central directory only. Course files are stored and served as attachments.
+  const entries = execFileSync('unzip', ['-Z1', file], {
+    encoding: 'utf8', timeout: 5000, maxBuffer: 1024 * 1024,
+  }).trimEnd().split('\n');
+  if (!entries.length || entries.some(entry => !entry || /(?:^[/]|^[A-Za-z]:|[\x00-\x1f\x7f\\]|(?:^|[/])[.]{2}(?:[/]|$))/u.test(entry))) {
+    throw Error('The ZIP archive contains an unsupported entry path.');
   }
 }
 if (externalFile && /[.]pptx$/iu.test(filename)) {
