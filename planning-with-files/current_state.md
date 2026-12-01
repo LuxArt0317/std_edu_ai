@@ -253,3 +253,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #138: Added the private month calendar with saved assignment and quiz dates. The university calendar requires a signed-in browser to inspect remaining event controls.
 
 - #138: Personal Moodle calendar events are implemented and passed owner, cross-account, overlap, and form checks. Deployment is pending.
+
+- #138: Calendar downloads are implemented. TypeScript and parser round-trip checks passed. The 129 remaining Moodle URL details lack destination metadata in the saved listings. The source browser was unavailable.

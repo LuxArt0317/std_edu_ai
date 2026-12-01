@@ -1758,3 +1758,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify owner-only event CRUD, date limits and overlap in a rollback transaction.
 - [x] Add personal event controls and include them in the month and daily views.
 - [ ] Verify the migration and its frontend in production.
+
+## [Issue #138] Moodle calendar export
+
+- [x] Verify the saved course and personal calendar records support export.
+- [x] Add day and month downloads and verify iCalendar parsing, dates, text, and UID stability.
+- [ ] Verify release and authenticated browser download.

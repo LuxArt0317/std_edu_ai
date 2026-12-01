@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useAffairsRecords } from '../affairs/useAffairsRecords';
 import { requestImportedMoodle } from './ImportedMoodle';
+import { DtmCalendarExport } from './DtmCalendarExport';
 import { DtmPersonalEventEditor, personalEventOnDay, useDtmPersonalEvents, type PersonalEvent } from './DtmPersonalEvents';
 import { taipeiDateTimeInput, type DtmTranslate } from './locale';
 
@@ -96,6 +97,8 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
   const personalRows = personal?.rows ?? [];
   const personalDisplayed = selected ? personalRows.filter(event => personalEventOnDay(event, selected)) : personalRows;
   const failed = current?.assignments.failed || current?.quizzes.failed || Boolean(tracker.error) || personal?.failed;
+  const exportLoading = !current || tracker.loading || !personal;
+  const exportPartial = Boolean(failed || current?.assignments.incomplete || current?.quizzes.incomplete || personal?.incomplete);
   return <>
     <h1>{t('行事曆', 'Calendar')}</h1>
     <section className="dtm-card" aria-label={t('Moodle 月曆', 'Moodle month calendar')}>
@@ -165,6 +168,16 @@ export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) 
       </>}
       {current && personal && !tracker.loading && displayed.length === 0 && personalDisplayed.length === 0 &&
         <p>{t('此範圍沒有顯示活動。', 'No events to show for this date range.')}</p>}
+      <DtmCalendarExport key={selected ?? month} owner={userId} date={selected ?? month}
+        rangeLabel={selected ? dayLabel(selected) : monthLabel} loading={exportLoading} partial={exportPartial} t={t}
+        course={displayed.map(event => ({
+          key: 'course:' + event.key, title: event.title, starts: event.time, href: event.url,
+          description: event.course + ' · ' + labels[event.kind],
+        }))}
+        personal={personalDisplayed.map(event => ({
+          key: 'personal:' + event.id, title: event.title, starts: event.starts_taipei, ends: event.ends_taipei,
+          description: event.description,
+        }))} />
       <p><a href={universityCalendar} target="_blank" rel="noopener noreferrer">{t('開啟校方 Moodle 行事曆', 'Open university Moodle calendar')}</a></p>
     </section>
   </>;
