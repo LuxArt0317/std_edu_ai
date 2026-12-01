@@ -1722,3 +1722,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Map each listed file to its source Drive item.
 - [ ] Verify the bundle and publish each eligible original privately.
 - [ ] Verify the signed-in file controls and guest denial on stu.best.
+
+## [Issue #138] Preserve larger private Moodle originals
+
+- [x] Add a bounded multipart storage scheme that preserves existing downloads.
+- [ ] Verify owner-only part access and exact assembly with the 57 MB textbook.
+- [ ] Verify the complete signed-in download in production.

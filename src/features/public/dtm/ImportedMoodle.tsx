@@ -1,9 +1,10 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router';
 import {ImportedMoodleReplies} from './ImportedMoodleReplies';
 import {ImportedMoodleSubmission} from './ImportedMoodleSubmission';
 import {affairsClient} from '../affairs/authClient';
 import type {ImportedAsset,ImportedLibrary,ImportedPage} from '../../../../server/local-dtm/store.js';
+import {assembleMoodleAsset,moodleSingleObjectLimit} from '../../../../server/local-dtm/asset-parts.js';
 import {readWorkshopPlanner} from '../../../../server/local-dtm/workshop.js';
 import type {DtmTranslate} from './locale';
 
@@ -52,29 +53,54 @@ function SavedMoodleFile({asset,title,url,t}:{asset:ImportedAsset;title:string;u
  const [failed,setFailed]=useState(false);
  const [busy,setBusy]=useState(false);
  const [ready,setReady]=useState<string>();
+ const inFlight=useRef<AbortController>(undefined);
+ useEffect(()=>()=>inFlight.current?.abort(),[]);
  useEffect(()=>{
   if(!ready)return;
   const expiry=window.setTimeout(()=>setReady(undefined),35000);
-  return ()=>window.clearTimeout(expiry);
+  return ()=>{
+   window.clearTimeout(expiry);
+   if(ready.startsWith('blob:'))URL.revokeObjectURL(ready);
+  };
  },[ready]);
  async function download(){
+  if(inFlight.current)return;
+  const controller=new AbortController();
+  inFlight.current=controller;
   setBusy(true);setFailed(false);setReady(undefined);
   try{
    const client=affairsClient;
    if(!client)throw Error();
    const {data:{session}}=await client.auth.getSession();
-   if(!session||!asset.storage_path.startsWith(session.user.id+'/'))throw Error();
-   const {data,error}=await client.storage.from('private-moodle-assets').createSignedUrl(asset.storage_path,45,{download:asset.filename});
-   if(error||!data?.signedUrl)throw Error();
-   const {data:{session:active}}=await client.auth.getSession();
-   if(active?.user.id!==session.user.id)throw Error();
-   const destination=new URL(data.signedUrl);
-   if(destination.origin!==new URL(import.meta.env.VITE_SUPABASE_URL).origin||
-    destination.pathname!=='/storage/v1/object/sign/private-moodle-assets/'+asset.storage_path||
-    !destination.searchParams.get('token'))throw Error();
-   setReady(destination.href);
-  }catch{setFailed(true);}
-  finally{setBusy(false);}
+   if(!session||!asset.storage_path.startsWith(session.user.id+'/')||controller.signal.aborted)throw Error();
+   const storage=client.storage.from('private-moodle-assets');
+   if(asset.byte_size!==undefined&&asset.byte_size>moodleSingleObjectLimit){
+    const file=await assembleMoodleAsset(asset.storage_path,asset.byte_size,async path=>{
+     const {data,error}=await storage.download(path,{},{
+      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]),
+     });
+     if(error||!data)throw Error();
+     return data;
+    });
+    const {data:{session:active}}=await client.auth.getSession();
+    if(active?.user.id!==session.user.id||controller.signal.aborted)throw Error();
+    setReady(URL.createObjectURL(file));
+   }else{
+    const {data,error}=await storage.createSignedUrl(asset.storage_path,45,{download:asset.filename});
+    if(error||!data?.signedUrl)throw Error();
+    const {data:{session:active}}=await client.auth.getSession();
+    if(active?.user.id!==session.user.id||controller.signal.aborted)throw Error();
+    const destination=new URL(data.signedUrl);
+    if(destination.origin!==new URL(import.meta.env.VITE_SUPABASE_URL).origin||
+     destination.pathname!=='/storage/v1/object/sign/private-moodle-assets/'+asset.storage_path||
+     !destination.searchParams.get('token'))throw Error();
+    setReady(destination.href);
+   }
+  }catch{if(!controller.signal.aborted)setFailed(true);}
+  finally{
+   inFlight.current=undefined;
+   if(!controller.signal.aborted)setBusy(false);
+  }
  }
  return <><button type="button" className="dtm-saved-file" disabled={busy} onClick={()=>void download()}>{busy?t('正在準備下載…','Preparing download…'):title}</button>
   {ready&&<span role="status"> <a href={ready} rel="noreferrer" download={asset.filename}>{t('儲存檔案','Save file')}</a></span>}

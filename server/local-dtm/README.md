@@ -100,3 +100,5 @@ linked file and extracted slide text separately.
 Migration `20261201150000_moodle_drive_archives.sql` accepts ZIP files from exact Google Drive preview links. The publisher checks the archive signature and central directory before upload. The existing owner-only file control serves the original archive as an attachment.
 
 Migration `20261201160000_moodle_legacy_powerpoint.sql` also accepts legacy `.ppt` attachments from verified Drive preview links. The publisher uses the compound-file signature and the operating system's file-type identification. Saved originals are offered as downloads through the owner-only file control.
+
+Migration `20261201170000_moodle_large_assets.sql` preserves original private files up to 100 MB. Files up to 25 MB keep their existing storage path. Larger originals are uploaded in ordered 10 MB parts, read back and verified before a database row makes them available. The signed-in browser assembles the parts, verifies the complete SHA-256, and offers the original filename. The private bucket's per-object limit and the owner-only access rule still apply.

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Download larger private Moodle course files with their original bytes (#138).
+
 - Preserve original legacy PowerPoint files in the private Moodle library (#138).
 
 - Store ZIP course materials as private Moodle downloads (#138).

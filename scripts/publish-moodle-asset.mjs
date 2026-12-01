@@ -3,12 +3,12 @@ import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { moodleAssetLimit, moodleAssetParts } from '../server/local-dtm/asset-parts.js';
 import { sourceKey } from '../server/local-dtm/store.js';
 
 const [courseId, page, source, file] = process.argv.slice(2);
 const sourceDatabase = process.env.LOCAL_DTM_DATABASE;
 const ownerEmail = process.env.MOODLE_CAPTURE_OWNER_EMAIL?.trim().toLowerCase();
-const maxBytes = 25_000_000;
 if (!/^\d{1,12}$/u.test(courseId ?? '') || !page || !source || !file || !isAbsolute(file) || (!sourceDatabase && !ownerEmail)) {
   throw Error('Provide course ID, Moodle page URL, referenced file URL, an absolute downloaded file path, and a capture database or expected owner.');
 }
@@ -39,7 +39,7 @@ if (sourceDatabase && !ownerEmail) {
   } finally { db.close(); }
 }
 const info = await stat(file);
-if (!info.isFile() || info.size < 1 || info.size > maxBytes) throw Error('Moodle file is empty or exceeds the storage limit.');
+if (!info.isFile() || info.size < 1 || info.size > moodleAssetLimit) throw Error('Moodle file is empty or exceeds the storage limit.');
 const bytes = await readFile(file);
 if (bytes.length !== info.size || /^\s*(?:<!doctype html|<html)/iu.test(bytes.subarray(0, 512).toString('utf8'))) {
   throw Error('The downloaded file changed or contains a sign-in page.');
@@ -135,20 +135,33 @@ const lookup = async () => {
 };
 const existing = await lookup();
 if (existing && (existing.sha256 !== sha256 || existing.byte_size !== bytes.length)) throw Error('A different file is already registered for this source.');
-const object = '/private-moodle-assets/' + owner + '/' + sha256;
-const uploaded = await request('/storage/v1/object' + object, {
-  method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'false' }, body: bytes,
-});
-if (!uploaded.ok && ![400, 409].includes(uploaded.status)) throw Error(`Private asset upload failed (HTTP ${uploaded.status}).`);
-const check = await request('/storage/v1/object/authenticated' + object);
-if (!check.ok || digest(Buffer.from(await check.arrayBuffer())) !== sha256) throw Error('Private storage bytes differ from the downloaded file.');
+const parts = moodleAssetParts(owner + '/' + sha256, bytes.length);
+const verifiedFile = createHash('sha256');
+for (const { path, offset, size } of parts) {
+  const object = '/private-moodle-assets/' + path;
+  const uploaded = await request('/storage/v1/object' + object, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'false' },
+    body: bytes.subarray(offset, offset + size),
+  });
+  if (!uploaded.ok && ![400, 409].includes(uploaded.status)) throw Error(`Private asset upload failed (HTTP ${uploaded.status}).`);
+  const check = await request('/storage/v1/object/authenticated' + object);
+  if (!check.ok) throw Error('Private Moodle bytes are unavailable.');
+  const chunk = Buffer.from(await check.arrayBuffer());
+  if (chunk.length !== size) throw Error('Private Moodle file size differs after storage.');
+  verifiedFile.update(chunk);
+}
+if (verifiedFile.digest('hex') !== sha256) throw Error('Private storage bytes differ from the downloaded file.');
 if (!existing) {
   const registered = await request(indexPath, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
   if (!registered.ok && registered.status !== 409) throw Error(`Private metadata insert failed (HTTP ${registered.status}).`);
 }
 const saved = await lookup();
-const anonymous = await fetch(origin + '/storage/v1/object/public' + object, { redirect: 'error', signal: AbortSignal.timeout(10000) });
-if (saved?.sha256 !== sha256 || saved.byte_size !== bytes.length || ![400, 403, 404].includes(anonymous.status)) {
-  throw Error('Private asset verification failed.');
+if (saved?.sha256 !== sha256 || saved.byte_size !== bytes.length) throw Error('Private asset metadata verification failed.');
+for (const { path } of parts) {
+  const anonymous = await fetch(origin + '/storage/v1/object/public/private-moodle-assets/' + path, {
+    redirect: 'error', signal: AbortSignal.timeout(10000),
+  });
+  if (![400, 403, 404].includes(anonymous.status)) throw Error('Private asset access verification failed.');
 }
 console.log(JSON.stringify({ filename, bytes: bytes.length, verifiedReadback: true, publicReadDenied: true }));
