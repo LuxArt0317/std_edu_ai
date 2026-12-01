@@ -96,3 +96,5 @@ extracted text and uses the same private download control for the file.
 Migration `20261201140000_moodle_drive_presentations.sql` allows private
 storage of original Drive PowerPoint files. Activity details retain the
 linked file and extracted slide text separately.
+
+Migration `20261201150000_moodle_drive_archives.sql` accepts ZIP files from exact Google Drive preview links. The publisher checks the archive signature and central directory before upload. The existing owner-only file control serves the original archive as an attachment.

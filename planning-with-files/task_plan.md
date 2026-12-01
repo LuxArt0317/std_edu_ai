@@ -1716,3 +1716,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Check the production homepage, Moodle markup and shipped icon responses.
 - [x] Declare fresh icon URLs with browser-tab sizes on both document entry points.
 - [ ] Verify the new release assets and try the affected tab surfaces.
+
+## [Issue #138] Import the complete Web Programming resource folder
+
+- [x] Map each listed file to its source Drive item.
+- [ ] Verify the bundle and publish each eligible original privately.
+- [ ] Verify the signed-in file controls and guest denial on stu.best.
