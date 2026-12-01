@@ -43,7 +43,7 @@ async function loadMonth(userId: string, view: 'assignments' | 'quizzes', month:
 }
 
 export function DtmCalendar({ userId, t }: { userId: string; t: DtmTranslate }) {
-  const today = taipeiDateTimeInput(new Date().toISOString()).slice(0, 10);
+  const [today] = useState(() => taipeiDateTimeInput(new Date().toISOString()).slice(0, 10));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
