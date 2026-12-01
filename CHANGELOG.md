@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Close the Moodle notification preview after opening another page (#138).
+
 - Add a Moodle notification panel and full inbox for the signed-in student’s stu.best notifications (#138).
 
 - Add an account-backed preferred language for the signed-in Moodle workspace (#138).

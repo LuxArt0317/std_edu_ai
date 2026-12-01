@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -17,7 +17,8 @@ type NotificationItem = {
 };
 
 export function DtmNotificationBell({userId,t}:{userId:string;t:DtmTranslate}) {
-  return <Popover>
+  const {key}=useLocation();
+  return <Popover key={key}>
     <PopoverTrigger asChild>
       <button type="button" className="dtm-top-icon" aria-label={t('通知','Notifications')}>
         <Bell size={19} aria-hidden="true"/>
