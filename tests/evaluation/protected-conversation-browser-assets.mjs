@@ -1,7 +1,7 @@
 import {load} from 'cheerio';
 import ts from 'typescript';
 import {createPinnedDeploymentVerifier} from './pinned-deployment.mjs';
-import {certificateBrowserHeading,certificateBrowserIcon,certificateBrowserProfile,validateProtectedConversationBrowserResources} from './vercel-preview-browser-transport.mjs';
+import {certificateBrowserHeading,isCertificateBrowserIcon,certificateBrowserProfile,validateProtectedConversationBrowserResources} from './vercel-preview-browser-transport.mjs';
 import {isEvaluationPreviewOrigin} from './vercel-preview-transport.mjs';
 import {certificateAwardPath} from '../../server/certificateAwardsContract.js';
 import {announcementEmailPath} from '../../server/announcementEmailContract.js';
@@ -207,7 +207,7 @@ export async function deriveProtectedConversationBrowserAssets({origin,approvedP
   }
   const html=await textResource(fetchImpl,origin,shell,'html',active,charge);
   const {modules,icons}=moduleList(html);
-  if(profile!=='dtm'&&icons.includes(certificateBrowserIcon))record(certificateBrowserIcon);
+  if(profile!=='dtm')icons.filter(isCertificateBrowserIcon).forEach(record);
   const [entry,...links]=modules.map(reference=>absoluteAssetPath(reference,shell,origin));
   check(stem(entry)==='index','invalid shell entry');
   add(entry);

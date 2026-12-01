@@ -22,3 +22,5 @@ available, otherwise a historical-reference warning is emitted. Encoded
 attachments follow the RPC limits: 32–2,000,000 bytes each and at most50,000,000
 bytes per workspace. The database document cap is20,000,000 bytes (PostgreSQL
 JSONB serialization remains the final enforced check).
+
+The copied public pages use the same versioned 16px and 32px browser crests and 180px Apple touch crest as the app shell. When replacing the crest files, update both declarations and the build verification together so browser caches see the new URLs.

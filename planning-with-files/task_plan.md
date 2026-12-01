@@ -1710,3 +1710,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Import searchable text and nine original files with private byte and access checks.
 - [x] Apply the original Drive presentation migration and verify signed-in UI.
 - [ ] Complete review of the publisher change and move on to the other listed activity destinations.
+
+## [Issue #193] Restore the tab crest after the reported placeholder
+
+- [x] Check the production homepage, Moodle markup and shipped icon responses.
+- [x] Declare fresh icon URLs with browser-tab sizes on both document entry points.
+- [ ] Verify the new release assets and try the affected tab surfaces.
