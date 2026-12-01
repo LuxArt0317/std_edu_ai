@@ -251,3 +251,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #138: Moodle message history uses existing owner-scoped communication records. Database rollback verified isolation and cancellation; production rollout is pending.
 
 - #138: Added the private month calendar with saved assignment and quiz dates. The university calendar requires a signed-in browser to inspect remaining event controls.
+
+- #138: Personal Moodle calendar events are implemented and passed owner, cross-account, overlap, and form checks. Deployment is pending.

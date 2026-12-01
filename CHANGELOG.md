@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add private personal events to the Moodle calendar (#138).
+
 - Add a signed-in Moodle calendar for saved assignments and quiz schedules (#138).
 
 - Add a signed-in Moodle inbox and outgoing request history from stu.best communications (#138).

@@ -94,3 +94,5 @@ Migration 20261114230000 installs the observed initial certificate catalog, prot
 `20261127010000_assistant_memory.sql` adds historical assistant memory and generation-fenced deletion. It has no seed data. Authenticated users can select only their unexpired rows and clear their own memory; only the server service role can insert verified snapshots. Apply before enabling `ASSISTANT_MEMORY_ENABLED`. Configure daily `select public.assistant_memory_purge_expired()` via database scheduler for physical retention cleanup. See server README for release/rollback gates. This migration is prepared only and has not been applied to the hosted database.
 
 Migration `20261201090000_hosted_chat_conversation_payload.sql` removes the 24-message limit and raises the saved conversation payload to 4,000,000 bytes while preserving ownership, revision checks, and deletion protection.
+
+Migration `20261202090000_dtm_personal_calendar_events.sql` adds student-owned Moodle calendar event rows. Authenticated users can manage only their own events. The migration seeds no events.
