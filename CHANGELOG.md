@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Preserve original legacy PowerPoint files in the private Moodle library (#138).
+
 - Store ZIP course materials as private Moodle downloads (#138).
 
 - Give browser tabs fresh crest URLs with 16px and 32px icons on the homepage and Moodle (#193).
