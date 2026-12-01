@@ -247,3 +247,4 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #138: Production has 503 saved pages and 320 unresolved details among 694 listed activities. Management Information Systems and Multimedia Animation now have all 13 previously missing listed details, nine original files, and segmented searchable transcripts. Migration 20261201140000 is applied; two of 409 distinct document pages or slides yielded no text and remain accessible in the source files.
 
 - #193: Versioned browser icons are in the release candidate. The old assets remain available. Production verification is pending.
+- #193: Both live documents declared valid PNG icons, but Vercel marked the image responses no-store. The follow-up adds an explicit bitmap ICO, a matching root fallback, and cacheable icon responses. Safari tab verification remains pending.
