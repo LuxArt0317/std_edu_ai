@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add a Moodle notification panel and full inbox for the signed-in student’s stu.best notifications (#138).
+
 - Add an account-backed preferred language for the signed-in Moodle workspace (#138).
 
 - Use stored Moodle activity names as headings and render imported slides in numbered sections (#138).

@@ -2,9 +2,10 @@ import {DtmImport,DtmImportedCourse,DtmImportedGrades,useImportedMoodle} from '.
 import {ImportedAssignments} from './ImportedAssignments';
 import {ImportedQuizzes} from './ImportedQuizzes';
 import {ImportedMaterials} from './ImportedMaterials';
+import {DtmNotificationBell,DtmNotifications} from './DtmNotifications';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { Bell, ChevronDown, ChevronRight, ExternalLink, LogOut, MessageSquare, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, ExternalLink, LogOut, MessageSquare, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -41,7 +42,7 @@ const dashboardSocials=[
 
 type CourseHeader=Pick<DtmCourse,'id'|'title'|'code'|'term'>&Partial<Pick<DtmCourse,'sourceMode'>>;
 type DtmWorkspaceRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'materials'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean;resources?:boolean;forums?:boolean};
-type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'};
+type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'} | {mode:'notifications'};
 function dtmRoute(pathname:string):DtmRoute {
   const path = pathname.replace(/^\/school-sites\/dtm\.stu\.edu\.tw/,'/dtm').replace(/\/$/,'');
   if (path==='/dtm/login'||path==='/dtm/login/index.php') return {mode:'login'};
@@ -52,6 +53,7 @@ function dtmRoute(pathname:string):DtmRoute {
   if (path==='/dtm/materials') return {mode:'materials'};
   if (path==='/dtm/grades') return {mode:'grades'};
   if (path==='/dtm/preferences') return {mode:'preferences'};
+  if (path==='/dtm/notifications') return {mode:'notifications'};
   const overview=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/grades\/overview$/.exec(path);
   if(overview)return {mode:'course',id:overview[1],view:'grades',gradeReportView:'overview'};
   const material=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/material\/([a-zA-Z0-9-]+)$/.exec(path);
@@ -453,7 +455,7 @@ export default function DigitalMaterials() {
         </select>
       </label>
       <div className="dtm-top-account">{user?<>
-        <Link className="dtm-top-icon" to="/dtm#dtm-announcements" aria-label={t('系統公告','System announcements')}><Bell size={19}/></Link>
+        <DtmNotificationBell key={user.id} userId={user.id} t={t}/>
         <a className="dtm-top-icon" href={official+'message/index.php'} target="_blank" rel="noopener noreferrer"
           aria-label={t('在校方 Moodle 開啟訊息','Open university Moodle messages')}><MessageSquare size={19}/></a>
         <DropdownMenu>
@@ -487,7 +489,7 @@ export default function DigitalMaterials() {
         <Button size="lg" onClick={()=>void signIn()} disabled={busy}><img src="/auth/google-g.png" alt="" width="20" height="20"/>{busy?t('連線中…','Opening Google…'):'Continue with Google'}</Button>
         <p className="dtm-note">{t('校方教材與正式成績請使用校方數位教材網。','Use university Moodle for official materials and grades.')}</p>
         <p><OfficialLink href={official} icon>{t('開啟校方 Moodle','Open university Moodle')}</OfficialLink> · <Link to="/school-affairs/login">{t('校務系統','School Affairs')}</Link></p>
-      </section>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
+      </section>:route.mode==='notifications'?<><h1>{t('通知','Notifications')}</h1><DtmNotifications key={user.id} userId={user.id} t={t}/></>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
         onSaved={next=>{clearLocaleOverride();setSavedLanguage({userId:user.id,locale:next});}}/>:<SignedInWorkspace key={user.id} userId={user.id} route={route} t={t} hash={hash} displayName={displayName}
         creatingCourse={creatingCourseFor===user.id} onCreatingCourseChange={open=>setCreatingCourseFor(open?user.id:null)}/>}
     </main>
