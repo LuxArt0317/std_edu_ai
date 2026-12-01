@@ -26,7 +26,8 @@ const pages=new Set(['/dtm','/dtm/login','/school-affairs','/school-affairs/logi
   '/school-affairs/services/leave','/school-affairs/services/39-1']);
 export const certificateBrowserProfile='certificate-award';
 export const certificateBrowserIcon='/favicon.png';
-export const isCertificateBrowserIcon=path=>path===certificateBrowserIcon||/^\/site-icons\/crest-v2-(?:16|32)[.]png$/u.test(path);
+const certificateBrowserIco='/site-icons/crest-v3.ico';
+export const isCertificateBrowserIcon=path=>path===certificateBrowserIcon||path===certificateBrowserIco||/^\/site-icons\/crest-v2-(?:16|32)[.]png$/u.test(path);
 export const certificateBrowserHeading='/stu-reference/certificate-award/heading.png';
 const certificateBootstrap=dataPath+'?scope='+certificateAwardScope+'&view=mine';
 const certificateAnswers=new Map(certificateAwardPreviewManifest().filter(row=>row.id.endsWith('-aggregate-control')||row.bankReceipt)
@@ -107,7 +108,7 @@ export function validateProtectedConversationBrowserResources({origin,assets,dat
   const native=nativeProfiles.get(profile);
   check(profile==='dtm'||native,'invalid fixture config');
   check(Array.isArray(assets)&&assets.length<=256&&assets.every(path=>(asset.test(path)||native&&isCertificateBrowserIcon(path))&&target(origin+path).pathname===path
-    &&(!native||path.startsWith('/assets/')||browserMedia.test(path)))
+    &&(!native||path.startsWith('/assets/')||path===certificateBrowserIco||browserMedia.test(path)))
     &&(!native||native.requiredMedia.every(path=>assets.includes(path))),'invalid resource allowlist');
   if(native){
     check(dataPaths===undefined,'invalid data route allowlist');
@@ -291,7 +292,10 @@ export function createProtectedConversationBrowserRelay({origin,revision,token,o
       void response.body?.cancel().catch(()=>{});check(false,'unexpected redirect or response URL',response.status);
     }
     check(response.status===200,'unexpected application status',response.status);
-    if(native&&isCertificateBrowserIcon(path))check(/^image\/png(?:\s*;|$)/iu.test(response.headers.get('content-type')??''),'unexpected application response');
+    if(native&&isCertificateBrowserIcon(path)){
+      const mime=path===certificateBrowserIco ? /^image\/(?:vnd\.microsoft\.icon|x-icon)(?:\s*;|$)/iu : /^image\/png(?:\s*;|$)/iu;
+      check(mime.test(response.headers.get('content-type')??''),'unexpected application response');
+    }
     if(native&&document)check(/^text\/html(?:\s*;|$)/iu.test(response.headers.get('content-type')??''),'unexpected application response');
     const limit=publicResource?4_000_000:ownDataPaths.has(path)?1_000_000:ask?300000:
       native&&path===nativeTurn?.answerPath?32768:220000;
