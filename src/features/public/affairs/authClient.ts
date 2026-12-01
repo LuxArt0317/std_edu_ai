@@ -67,6 +67,21 @@ export const affairsClient = url && key ? createClient<Database>(url, key, {
     autoRefreshToken: true, detectSessionInUrl: false },
 }) : null;
 
+export async function saveDtmAccountLanguage(expectedOwner:string,locale:'en'|'zh-Hant') {
+  if (!affairsClient || !url || !key || (locale!=='en' && locale!=='zh-Hant')) throw new Error('Language settings are unavailable.');
+  const { data, error } = await affairsClient.auth.getSession();
+  const session = data.session;
+  if (error || session?.user.id !== expectedOwner) throw new Error('Sign in again before saving.');
+  const response = await fetch(url+'/auth/v1/user', {
+    method:'PUT',
+    headers:{apikey:key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+    body:JSON.stringify({data:{stu_dtm_locale:locale}}),
+    signal:AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error('Could not save your language setting.');
+  const saved = await response.json();
+  if (saved.id!==expectedOwner || saved.user_metadata?.stu_dtm_locale!==locale) throw new Error('Could not verify the saved language.');
+}
 export async function startGoogleSignIn(returnPath = '/school-affairs') {
   if (!affairsClient || !url || !key) throw new Error('Google sign-in is not configured. Please contact the site administrator.');
   const response = await fetch(`${url}/auth/v1/settings`, {

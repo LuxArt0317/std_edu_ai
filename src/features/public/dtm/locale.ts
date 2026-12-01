@@ -4,22 +4,33 @@ export type DtmLocale = 'zh-Hant'|'en';
 export type DtmTranslate = (traditionalChinese:string,english:string)=>string;
 const key = 'stu-dtm-language';
 
-export function useDtmLocale() {
-  const [locale,setLocale] = useState<DtmLocale>(() => {
+export function readDtmLocale(value:unknown): DtmLocale|undefined {
+  return value==='en'||value==='zh-Hant'?value:undefined;
+}
+
+export function useDtmLocale(userId?:string, preferred?:DtmLocale) {
+  const [browserLocale,setBrowserLocale] = useState<DtmLocale>(() => {
     try { return localStorage.getItem(key)==='en'?'en':'zh-Hant'; }
     catch { return 'zh-Hant'; }
   });
+  const [temporary,setTemporary]=useState<{userId:string;preferred?:DtmLocale;locale:DtmLocale}>();
+  const locale=userId&&temporary?.userId===userId&&temporary.preferred===preferred
+    ? temporary.locale : preferred??browserLocale;
   useEffect(() => {
     const previous = document.documentElement.lang;
     document.documentElement.lang = locale;
     return () => { document.documentElement.lang = previous; };
   },[locale]);
   function changeLocale(value:DtmLocale) {
-    setLocale(value);
+    if(userId)setTemporary({userId,preferred,locale:value});
+    setBrowserLocale(value);
     try { localStorage.setItem(key,value); } catch { /* The current tab can still change language. */ }
   }
   const t:DtmTranslate = (zh,en) => locale==='en'?en:zh;
-  return {locale,changeLocale,t};
+  function clearLocaleOverride() {
+    setTemporary(current=>current?.userId===userId?undefined:current);
+  }
+  return {locale,changeLocale,clearLocaleOverride,t};
 }
 
 export function termLabel(term:string,t:DtmTranslate) {
