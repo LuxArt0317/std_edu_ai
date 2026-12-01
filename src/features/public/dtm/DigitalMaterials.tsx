@@ -5,6 +5,7 @@ import {ImportedMaterials} from './ImportedMaterials';
 import {DtmNotificationBell,DtmNotifications} from './DtmNotifications';
 import {DtmProfile} from './DtmProfile';
 import {DtmMessages} from './DtmMessages';
+import {DtmCalendar} from './DtmCalendar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ChevronDown, ChevronRight, ExternalLink, LogOut, MessageSquare, Search } from 'lucide-react';
@@ -44,7 +45,7 @@ const dashboardSocials=[
 
 type CourseHeader=Pick<DtmCourse,'id'|'title'|'code'|'term'>&Partial<Pick<DtmCourse,'sourceMode'>>;
 type DtmWorkspaceRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'materials'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean;resources?:boolean;forums?:boolean};
-type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'} | {mode:'notifications'} | {mode:'profile'} | {mode:'messages'};
+type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'} | {mode:'notifications'} | {mode:'profile'} | {mode:'messages'} | {mode:'calendar'};
 function dtmRoute(pathname:string):DtmRoute {
   const path = pathname.replace(/^\/school-sites\/dtm\.stu\.edu\.tw/,'/dtm').replace(/\/$/,'');
   if (path==='/dtm/login'||path==='/dtm/login/index.php') return {mode:'login'};
@@ -58,6 +59,7 @@ function dtmRoute(pathname:string):DtmRoute {
   if (path==='/dtm/notifications') return {mode:'notifications'};
   if (path==='/dtm/profile') return {mode:'profile'};
   if (path==='/dtm/messages') return {mode:'messages'};
+  if (path==='/dtm/calendar'||path==='/dtm/calendar/view.php') return {mode:'calendar'};
   const overview=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/grades\/overview$/.exec(path);
   if(overview)return {mode:'course',id:overview[1],view:'grades',gradeReportView:'overview'};
   const material=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/material\/([a-zA-Z0-9-]+)$/.exec(path);
@@ -112,6 +114,7 @@ function Navigation({courses,home,dashboard,selected,view,gradeReportView,materi
       <DashboardBlockContent enabled={dashboard}>
       <Link className="dtm-tree-home" to="/dtm" aria-current={home?'page':undefined}>{t('首頁','Home')}</Link>
       <Link className="dtm-tree-page" to="/dtm/dashboard" aria-current={dashboard?'page':undefined}>{t('儀表板','Dashboard')}</Link>
+      <Link className="dtm-tree-page" to="/dtm/calendar">{t('行事曆','Calendar')}</Link>
       <details className="dtm-tree">
         <summary>{t('網站頁面','Site pages')}</summary>
         <ul><li><Link to="/dtm#dtm-announcements">{t('系統公告','System announcements')}</Link></li></ul>
@@ -468,6 +471,7 @@ export default function DigitalMaterials() {
           </Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem asChild><Link to="/dtm/dashboard">{t('儀表板','Dashboard')}</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/dtm/calendar">{t('行事曆','Calendar')}</Link></DropdownMenuItem>
             <DropdownMenuItem onSelect={()=>setCreatingCourseFor(user.id)}>{t('新增課程','Add course')}</DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/dtm/assignments">{t('我的作業','My assignments')}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/dtm/quizzes">{t('我的測驗','My quizzes')}</Link></DropdownMenuItem>
@@ -493,7 +497,7 @@ export default function DigitalMaterials() {
         <Button size="lg" onClick={()=>void signIn()} disabled={busy}><img src="/auth/google-g.png" alt="" width="20" height="20"/>{busy?t('連線中…','Opening Google…'):'Continue with Google'}</Button>
         <p className="dtm-note">{t('校方教材與正式成績請使用校方數位教材網。','Use university Moodle for official materials and grades.')}</p>
         <p><OfficialLink href={official} icon>{t('開啟校方 Moodle','Open university Moodle')}</OfficialLink> · <Link to="/school-affairs/login">{t('校務系統','School Affairs')}</Link></p>
-      </section>:route.mode==='messages'?<DtmMessages key={user.id} userId={user.id} t={t}/>:route.mode==='profile'?<DtmProfile key={user.id} user={user} displayName={displayName} t={t}/>:route.mode==='notifications'?<><h1>{t('通知','Notifications')}</h1><DtmNotifications key={user.id} userId={user.id} t={t}/></>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
+      </section>:route.mode==='calendar'?<DtmCalendar key={user.id} userId={user.id} t={t}/>:route.mode==='messages'?<DtmMessages key={user.id} userId={user.id} t={t}/>:route.mode==='profile'?<DtmProfile key={user.id} user={user} displayName={displayName} t={t}/>:route.mode==='notifications'?<><h1>{t('通知','Notifications')}</h1><DtmNotifications key={user.id} userId={user.id} t={t}/></>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
         onSaved={next=>{clearLocaleOverride();setSavedLanguage({userId:user.id,locale:next});}}/>:<SignedInWorkspace key={user.id} userId={user.id} route={route} t={t} hash={hash} displayName={displayName}
         creatingCourse={creatingCourseFor===user.id} onCreatingCourseChange={open=>setCreatingCourseFor(open?user.id:null)}/>}
     </main>

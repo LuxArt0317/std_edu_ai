@@ -53,3 +53,5 @@ The Moodle notification bell opens a preview of the signed-in account’s stu.be
 The signed-in Moodle profile shows verified stu.best account details, last stu.best sign-in and a list of that account’s saved course records. The separate university Moodle profile remains accessible from the page.
 
 The Moodle message icon opens the signed-in stu.best inbox and outgoing request history. Incoming entries are delivered portal messages addressed to the caller. Outgoing entries belong to the caller and pending requests can be cancelled using the existing policies. The university Moodle inbox is linked separately.
+
+The private Moodle Calendar combines dated personal assignment records with saved Moodle assignment and quiz dates. It supports month navigation and selecting one day. Activity links open the original record within stu.best. A separate link opens the university calendar.

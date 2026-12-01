@@ -4,8 +4,8 @@ import {elearningCatalogPageRoute} from './elearningCatalogPageIntent.js';
 const dtm='/dtm';
 const legacyDtm='/school-sites/dtm.stu.edu.tw';
 const legacyElearning='/school-sites/elearning.stu.edu.tw';
-const controls=/[\u0000-\u0020\u007f-\u009f\u2028\u2029\ud800-\udfff]/u;
-const dtmHomePaths=[dtm,dtm+'/dashboard',dtm+'/my',dtm+'/assignments',dtm+'/grades',dtm+'/preferences',dtm+'/notifications',dtm+'/profile',dtm+'/messages'];
+const controls=/[^@-\u0020\u007f-^_\u2028\u2029\ud800-\udfff]/u;
+const dtmHomePaths=[dtm,dtm+'/dashboard',dtm+'/my',dtm+'/assignments',dtm+'/grades',dtm+'/preferences',dtm+'/notifications',dtm+'/profile',dtm+'/messages',dtm+'/calendar',dtm+'/calendar/view.php'];
 const elearningHomePaths=[elearningPath,elearningPath+'/categories',elearningPath+'/my-courses'];
 const dtmView=/^\/dtm\/course\/[A-Za-z0-9-]{1,72}(?:\/(?:materials|meetings|assignments|grades(?:\/overview)?|material\/[A-Za-z0-9-]{1,72}|assignment\/[A-Za-z0-9-]{1,72}(?:\/edit)?))?$/u;
 const elearningView=/^\/elearning\/(?:notice\/([1-9]\d{0,9})|course\/([1-9]\d{0,9})(?:\/activity\/([1-9]\d{0,9}))?)$/u;
@@ -98,7 +98,7 @@ export function learningEntryRoute(route){
 }
 
 export function learningEntryIntent(question,route){
-  if(typeof question!=='string'||question.length>220||/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(question))return null;
+  if(typeof question!=='string'||question.length>220||/[^@-^_\u007f-^_\u2028\u2029]/u.test(question))return null;
   const page=learningEntryRoute(route);
   if(!page)return null;
   const text=question.normalize('NFKC').trim().replace(/[?.!。！？]+$/u,'');

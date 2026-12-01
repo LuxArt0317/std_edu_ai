@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add a signed-in Moodle calendar for saved assignments and quiz schedules (#138).
+
 - Add a signed-in Moodle inbox and outgoing request history from stu.best communications (#138).
 
 - Add a cacheable multi-size browser-tab crest to the campus homepage and app shell (#193).
