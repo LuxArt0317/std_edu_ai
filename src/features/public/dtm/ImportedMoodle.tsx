@@ -283,9 +283,10 @@ export function DtmImportedCourse({userId,courseId,view,t}:{userId:string;course
   </article>;
  }
  const [documentHeader,...documentRows]=page.tables[0]??[];
- const unit=documentHeader?.[0];
+ const [unit,contentLabel]=documentHeader??[];
  const isDocument=page.tables.length===1&&documentRows.length>0&&
-  ((unit==='Page'&&documentHeader[1]==='Document text')||(unit==='Slide'&&documentHeader[1]==='Lesson text'))&&
+  ((unit==='Page'&&contentLabel==='Document text')||
+   (unit==='Slide'&&(contentLabel==='Lesson text'||contentLabel==='Text')))&&
   documentRows.every((row,index)=>row.length===2&&row[0]===String(index+1));
  if(isDocument){
   return <article className="dtm-imported-assignment" aria-label={t('Moodle 文件文字','Moodle document text')}>
@@ -297,13 +298,15 @@ export function DtmImportedCourse({userId,courseId,view,t}:{userId:string;course
    </section>)}
   </article>;
  }
- const assignmentPage=key(page.url).startsWith('/mod/assign/view.php?');
+ const assignmentPage=wanted.startsWith('/mod/assign/view.php?');
+ const firstLine=page.text.split('\n')[0];
+ const heading=wanted.startsWith('/mod/url/view.php?')?page.title.trim()||firstLine:firstLine||page.title;
  const introduction=page.tables.length?page.text.slice(0,page.text.indexOf(page.tables[0]?.[0]?.[0]||'\0')).trim().split('\n').slice(1).join('\n').trim():'';
  if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} userId={userId} introduction={introduction} assets={assets} t={t}/>;
  return <div className="dtm-imported-content">
  {page.quizReview&&<p><Link to={reviewRoute+'&review=1'}>{t('查看已完成作答','Review completed attempt')}</Link></p>}
  {coursePage?<><h2>{t('本週大綱','Weekly outline')}</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink t={t} url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
- <><h2>{page.text.split('\n')[0]||page.title}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
+ <><h2>{heading}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
  {images?.map((image,index)=><figure className="dtm-imported-image" key={index}>
   <img src={image.src} alt={image.alt}/>
  </figure>)}

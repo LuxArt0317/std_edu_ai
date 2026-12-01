@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Use stored Moodle activity names as headings and render imported slides in numbered sections (#138).
+
 - Preserve SQL teaching files and original JPEG guides as private Moodle downloads (#138).
 
 - Download larger private Moodle course files with their original bytes (#138).
