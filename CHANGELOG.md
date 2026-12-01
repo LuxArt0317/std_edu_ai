@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Give browser tabs fresh crest URLs with 16px and 32px icons on the homepage and Moodle (#193).
+
 - Preserve original PowerPoint files linked from Drive in the private Moodle library (#138).
 
 - Preserve linked OpenDocument course files and verify incremental private activity imports (#138).

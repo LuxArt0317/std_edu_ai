@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const reserved = /^\/(?:app|api|assets|site-pages|school-assets|school-pages|school-affairs|dtm|elearning|account-status|signin|signup|login|crm|student-sso|local-pages|campus-assistant|campus-directory|study)(?:\/|$)/;
+const reserved = /^\/(?:app|api|assets|site-pages|school-assets|school-pages|site-icons|school-affairs|dtm|elearning|account-status|signin|signup|login|crm|student-sso|local-pages|campus-assistant|campus-directory|study)(?:\/|$)/;
 
 /** Exact local routes for the already captured public HTML; no runtime fetch. */
 export function directSchoolPages(root) {
@@ -24,6 +24,13 @@ export function directSchoolPages(root) {
   return routes;
 }
 
+// Keep copied pages on the same versioned crest as the application shell.
+const browserIconLinks = [
+  '<link rel="icon" type="image/png" sizes="16x16" href="/site-icons/crest-v2-16.png">',
+  '<link rel="icon" type="image/png" sizes="32x32" href="/site-icons/crest-v2-32.png">',
+  '<link rel="apple-touch-icon" sizes="180x180" href="/site-icons/crest-v2-180.png">',
+].join('');
+
 export function renderDirectSchoolPage(root, page) {
   const source = path.join(root, 'public', page.file.slice(1));
   const html = fs.readFileSync(source, 'utf8');
@@ -33,14 +40,8 @@ export function renderDirectSchoolPage(root, page) {
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/i;
   if (!csp.test(output)) throw new Error(`Capture has no CSP: ${page.file}`);
   output = output.replace(csp, (_, policy) => `<meta http-equiv="Content-Security-Policy" content="${policy.replace("script-src 'none'", "script-src 'self'").replace("frame-src 'none'", "frame-src 'self'")}">`);
-  const iconLinks = [];
-  if (!/<link\b[^>]*\brel=["'](?:shortcut )?icon["']/i.test(html)) {
-    iconLinks.push('<link rel="icon" type="image/png" sizes="150x150" href="/favicon.png">');
-  }
-  if (!/<link\b[^>]*\brel=["']apple-touch-icon["']/i.test(html)) {
-    iconLinks.push('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
-  }
-  output = output.replace(/<\/head>/i, iconLinks.join('') + '<link rel="stylesheet" href="/direct-school.css"><script defer src="/direct-school-assistant.js"></script></head>');
+  output = output.replace(/<link\b[^>]*\brel=["'](?:shortcut icon|icon|mask-icon|apple-touch-icon(?:-precomposed)?)["'][^>]*>/gi, '');
+  output = output.replace(/<\/head>/i, browserIconLinks + '<link rel="stylesheet" href="/direct-school.css"><script defer src="/direct-school-assistant.js"></script></head>');
   if (page.route === '/') {
     // Elementor's frozen animation and counters need their final static state.
     output = output.replace(/(<span class="elementor-counter-number"[^>]*data-to-value="(\d+)"[^>]*>)[^<]*(<\/span>)/g,

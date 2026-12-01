@@ -13,8 +13,17 @@ assert.doesNotMatch(publicHome, /data-stu-boot/, 'The public homepage must not d
 assert.match(publicHome, /class="stu-assistant-toggle"/, 'The public homepage must expose the campus assistant.')
 assert.match(publicHome, /class="stu-assistant-frame"/, 'The campus assistant must share the copied page without wrapping it.')
 assert.ok(fs.existsSync(path.join(outputDirectory, 'direct-school-assistant.js')), 'The assistant bridge must ship with the copied pages.')
-assert.match(publicHome, /<link rel="icon"[^>]*href="\/favicon\.png"/, 'The copied homepage must declare the browser icon.')
-assert.match(publicHome, /<link rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png"/, 'The copied homepage must declare the Apple touch icon.')
+const html = fs.readFileSync(htmlPath, 'utf8')
+for (const document of [publicHome, html]) {
+  for (const [size, rel] of [[16, 'icon'], [32, 'icon'], [180, 'apple-touch-icon']]) {
+    const tag = document.match(/<link\b[^>]*>/gu)?.find(link => link.includes(`href="/site-icons/crest-v2-${size}.png"`))
+    assert.ok(tag?.includes(`rel="${rel}"`) && tag.includes(`sizes="${size}x${size}"`), `Missing ${size}px ${rel}`)
+    const png = fs.readFileSync(path.join(outputDirectory, 'site-icons', `crest-v2-${size}.png`))
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(png.readUInt32BE(16), size)
+    assert.equal(png.readUInt32BE(20), size)
+  }
+}
 const fallbackIcon = fs.readFileSync(path.join(outputDirectory, 'favicon.ico'))
 assert.equal(fallbackIcon.subarray(0, 6).toString('hex'), '000001000100', 'The favicon fallback must be a real ICO file.')
 for (const icon of ['favicon.png', 'apple-touch-icon.png']) {
@@ -22,8 +31,6 @@ for (const icon of ['favicon.png', 'apple-touch-icon.png']) {
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${icon} must be a real PNG file.`)
 }
 
-
-const html = fs.readFileSync(htmlPath, 'utf8')
 const entryPath = html.match(/<script[^>]+src="([^"]+\.js)"/)?.[1]
 assert.ok(entryPath, 'Build verification failed: app-shell.html has no JavaScript entry asset.')
 
