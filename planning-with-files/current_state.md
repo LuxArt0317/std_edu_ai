@@ -248,3 +248,4 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 
 - #193: Versioned browser icons are in the release candidate. The old assets remain available. Production verification is pending.
 - #193: Both live documents declared valid PNG icons, but Vercel marked the image responses no-store. The follow-up adds an explicit bitmap ICO, a matching root fallback, and cacheable icon responses. Safari tab verification remains pending.
+- #138: Moodle message history uses existing owner-scoped communication records. Database rollback verified isolation and cancellation; production rollout is pending.

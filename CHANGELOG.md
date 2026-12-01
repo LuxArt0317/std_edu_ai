@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add a signed-in Moodle inbox and outgoing request history from stu.best communications (#138).
+
 - Add a cacheable multi-size browser-tab crest to the campus homepage and app shell (#193).
 
 - Add the signed-in Moodle profile with account details and saved courses (#138).

@@ -155,3 +155,4 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 
 - #193: Reopened after the production homepage and Moodle showed placeholder tab icons. Live PNG and ICO files decoded correctly, but both documents declared the same old icon URL. Added versioned, sized crest declarations and checked that the Vercel fallback cannot intercept them.
 - #193: Reopened the recurring Safari favicon report, confirmed live PNG and ICO responses, and added a cacheable explicit two-size ICO to the homepage generator and app shell.
+- #138: Implemented the Moodle message history and verified incoming/outgoing visibility, pending cancellation, and ownership boundaries with rolled-back fixtures.

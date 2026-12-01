@@ -51,3 +51,5 @@ The signed-in Preferences page saves the selected display language in the curren
 The Moodle notification bell opens a preview of the signed-in account’s stu.best notifications. The full page lists them in date order, supports paging, and marks one or all existing unread notices as read. Reads and updates use the existing recipient policies. The separate university inbox link opens Moodle’s own notifications.
 
 The signed-in Moodle profile shows verified stu.best account details, last stu.best sign-in and a list of that account’s saved course records. The separate university Moodle profile remains accessible from the page.
+
+The Moodle message icon opens the signed-in stu.best inbox and outgoing request history. Incoming entries are delivered portal messages addressed to the caller. Outgoing entries belong to the caller and pending requests can be cancelled using the existing policies. The university Moodle inbox is linked separately.

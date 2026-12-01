@@ -1740,3 +1740,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Check the production icon declarations and responses.
 - [x] Add a bitmap-backed 16px and 32px ICO and cache the versioned icons.
 - [ ] Verify the new production release and Safari tab rendering.
+
+## [Issue #138] Moodle messages
+
+- [x] Verify owner-scoped communication reads and draft/pending cancellation.
+- [x] Add the inbox, outgoing requests, and sign-in return path.
+- [ ] Verify the signed-in production inbox and outgoing view.
