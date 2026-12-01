@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Export private Moodle calendar events for a selected day or month as an iCalendar file (#138).
+
 - Add private personal events to the Moodle calendar (#138).
 
 - Add a signed-in Moodle calendar for saved assignments and quiz schedules (#138).

@@ -57,3 +57,5 @@ The Moodle message icon opens the signed-in stu.best inbox and outgoing request 
 The private Moodle Calendar combines dated personal assignment records with saved Moodle assignment and quiz dates. It supports month navigation and selecting one day. Activity links open the original record within stu.best. A separate link opens the university calendar.
 
 Calendar personal events are stored in the signed-in account’s private database rows. Add, edit, or delete them in the calendar. A personal event may span multiple days. Dates and times use Taipei wall time and are separate from university Moodle events.
+
+The calendar export downloads a standard iCalendar file for the selected day or month. Choose course activities, personal events, or both. Dates are serialized in UTC from Taipei time. Links open saved stu.best activities. The file is created in the browser from the loaded account data.
