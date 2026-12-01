@@ -49,3 +49,5 @@ Imported URL activities display their stored title above the description. Import
 The signed-in Preferences page saves the selected display language in the current stu.best account. A signed-in reload reads it through the verified account. The header selector still supports a browser language override. Other university preference settings are available through the linked Moodle preferences page.
 
 The Moodle notification bell opens a preview of the signed-in account’s stu.best notifications. The full page lists them in date order, supports paging, and marks one or all existing unread notices as read. Reads and updates use the existing recipient policies. The separate university inbox link opens Moodle’s own notifications.
+
+The signed-in Moodle profile shows verified stu.best account details, last stu.best sign-in and a list of that account’s saved course records. The separate university Moodle profile remains accessible from the page.

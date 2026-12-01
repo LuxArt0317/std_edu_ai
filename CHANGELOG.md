@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add the signed-in Moodle profile with account details and saved courses (#138).
+
 - Close the Moodle notification preview after opening another page (#138).
 
 - Add a Moodle notification panel and full inbox for the signed-in student’s stu.best notifications (#138).
