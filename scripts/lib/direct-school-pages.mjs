@@ -28,6 +28,7 @@ export function directSchoolPages(root) {
 const browserIconLinks = [
   '<link rel="icon" type="image/png" sizes="16x16" href="/site-icons/crest-v2-16.png">',
   '<link rel="icon" type="image/png" sizes="32x32" href="/site-icons/crest-v2-32.png">',
+  '<link rel="icon" type="image/x-icon" sizes="16x16 32x32" href="/site-icons/crest-v3.ico">',
   '<link rel="apple-touch-icon" sizes="180x180" href="/site-icons/crest-v2-180.png">',
 ].join('');
 
@@ -41,7 +42,8 @@ export function renderDirectSchoolPage(root, page) {
   if (!csp.test(output)) throw new Error(`Capture has no CSP: ${page.file}`);
   output = output.replace(csp, (_, policy) => `<meta http-equiv="Content-Security-Policy" content="${policy.replace("script-src 'none'", "script-src 'self'").replace("frame-src 'none'", "frame-src 'self'")}">`);
   output = output.replace(/<link\b[^>]*\brel=["'](?:shortcut icon|icon|mask-icon|apple-touch-icon(?:-precomposed)?)["'][^>]*>/gi, '');
-  output = output.replace(/<\/head>/i, browserIconLinks + '<link rel="stylesheet" href="/direct-school.css"><script defer src="/direct-school-assistant.js"></script></head>');
+  output = output.replace(/<head\b[^>]*>/i, head => head + browserIconLinks);
+  output = output.replace(/<\/head>/i, '<link rel="stylesheet" href="/direct-school.css"><script defer src="/direct-school-assistant.js"></script></head>');
   if (page.route === '/') {
     // Elementor's frozen animation and counters need their final static state.
     output = output.replace(/(<span class="elementor-counter-number"[^>]*data-to-value="(\d+)"[^>]*>)[^<]*(<\/span>)/g,

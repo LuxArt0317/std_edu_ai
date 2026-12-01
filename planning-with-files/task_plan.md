@@ -1734,3 +1734,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify the fifteen Database folder entries and the exact original setup guide link.
 - [ ] Preserve the ten PDFs, five SQL files and one JPEG in private storage.
 - [ ] Verify live signed-in file controls, exact readback and guest denial.
+
+## [Issue #193] Restore the campus tab crest in Safari
+
+- [x] Check the production icon declarations and responses.
+- [x] Add a bitmap-backed 16px and 32px ICO and cache the versioned icons.
+- [ ] Verify the new production release and Safari tab rendering.

@@ -23,4 +23,4 @@ attachments follow the RPC limits: 32–2,000,000 bytes each and at most50,000,0
 bytes per workspace. The database document cap is20,000,000 bytes (PostgreSQL
 JSONB serialization remains the final enforced check).
 
-The copied public pages use the same versioned 16px and 32px browser crests and 180px Apple touch crest as the app shell. When replacing the crest files, update both declarations and the build verification together so browser caches see the new URLs.
+The copied public pages and the app shell declare the same versioned 16px and 32px PNG crests, a two-size bitmap ICO, and a 180px Apple touch crest. The root favicon uses the same ICO. Vercel caches versioned icon URLs, so publish a new URL and update both declarations and build verification when changing a crest.

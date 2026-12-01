@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add a cacheable multi-size browser-tab crest to the campus homepage and app shell (#193).
+
 - Add the signed-in Moodle profile with account details and saved courses (#138).
 
 - Close the Moodle notification preview after opening another page (#138).

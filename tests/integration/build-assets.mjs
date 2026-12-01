@@ -23,9 +23,20 @@ for (const document of [publicHome, html]) {
     assert.equal(png.readUInt32BE(16), size)
     assert.equal(png.readUInt32BE(20), size)
   }
+  assert.ok(document.includes('<link rel="icon" type="image/x-icon" sizes="16x16 32x32" href="/site-icons/crest-v3.ico">'), 'Missing explicit ICO favicon')
 }
 const fallbackIcon = fs.readFileSync(path.join(outputDirectory, 'favicon.ico'))
-assert.equal(fallbackIcon.subarray(0, 6).toString('hex'), '000001000100', 'The favicon fallback must be a real ICO file.')
+const versionedIcon = fs.readFileSync(path.join(outputDirectory, 'site-icons', 'crest-v3.ico'))
+assert.deepEqual(fallbackIcon, versionedIcon, 'The conventional and declared ICO must use the same crest.')
+assert.equal(versionedIcon.subarray(0, 6).toString('hex'), '000001000200', 'Expected a two-size ICO.')
+for (const [index, size] of [16, 32].entries()) {
+  const entry = 6 + index * 16
+  assert.deepEqual([...versionedIcon.subarray(entry, entry + 2)], [size, size])
+  const bitmap = versionedIcon.readUInt32LE(entry + 12)
+  assert.equal(versionedIcon.readUInt32LE(bitmap), 40, 'Expected a bitmap-backed ICO.')
+  assert.equal(versionedIcon.readInt32LE(bitmap + 4), size)
+  assert.equal(versionedIcon.readInt32LE(bitmap + 8), size * 2)
+}
 for (const icon of ['favicon.png', 'apple-touch-icon.png']) {
   const bytes = fs.readFileSync(path.join(outputDirectory, icon))
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${icon} must be a real PNG file.`)
