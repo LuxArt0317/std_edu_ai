@@ -104,3 +104,5 @@ Migration `20261201160000_moodle_legacy_powerpoint.sql` also accepts legacy `.pp
 Migration `20261201170000_moodle_large_assets.sql` preserves original private files up to 100 MB. Files up to 25 MB keep their existing storage path. Larger originals are uploaded in ordered 10 MB parts, read back and verified before a database row makes them available. The signed-in browser assembles the parts, verifies the complete SHA-256, and offers the original filename. The private bucket's per-object limit and the owner-only access rule still apply.
 
 Migration `20261201180000_moodle_sql_and_jpeg_assets.sql` accepts SQL teaching attachments and JPEG guides from verified Drive preview links. The publisher checks SQL text encoding and JPEG file type. SQL files are served as original downloads with the existing owner-only access control.
+
+The assignment and quiz readers accept an optional YYYY-MM period. They filter on explicit dates in Taipei wall time and paginate matching activity records separately. Existing requests and the earlier-assignment period retain their original pagination. Dates that the source did not record are omitted from the calendar.

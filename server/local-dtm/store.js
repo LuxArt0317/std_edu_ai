@@ -1,3 +1,4 @@
+import {moodleCalendarDate} from './calendarDate.js';
 /** Owner-scoped Moodle reads with a local SQLite importer and Postgres cutover. */
 import {mkdirSync,chmodSync,existsSync,lstatSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
@@ -129,7 +130,7 @@ function assignmentStatus(payload) {
  if (/^(?:submitted for grading|submitted|已繳交(?:，等待評分中)?|已提交)$/iu.test(statusText || '')) status = 'submitted';
  if (/^(?:no submissions? (?:have been made yet|made)|not submitted|沒有繳交作業|未繳交|未提交)$/iu.test(statusText || '')) status = 'not_submitted';
  if (/^(?:draft(?: \(not submitted\))?|草稿(?:（未繳交）)?)$/iu.test(statusText || '')) status = 'draft';
- return {status,statusText,dueText};
+ return {status,statusText,dueText,dueTaipei:moodleCalendarDate(dueText)};
 }
 
 function assignmentView(db, owner, courses, offset, query, period, records) {
@@ -144,24 +145,25 @@ function assignmentView(db, owner, courses, offset, query, period, records) {
    ORDER BY a.course_id, a.position
  `).all(owner)).filter(row => selected.has(row.courseId) &&
    (!query || row.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
- const assignments = rows.map(({payload,sourceKey,courseId,title,capturedAt}) => ({
+ let assignments = rows.map(({payload,sourceKey,courseId,title,capturedAt}) => ({
    courseId, courseTitle:selected.get(courseId).title, term:selected.get(courseId).term,
    title, capturedAt, ...assignmentStatus(payload),
    url:payload||period==='earlier' ? '/dtm/course/import-'+courseId+'?source='+encodeURIComponent(sourceKey) : null,
    sourceUrl:sourceOrigin+sourceKey,
  }));
+ if (period && period!=='earlier') assignments=assignments.filter(row=>row.dueTaipei?.startsWith(period+'-'));
  const byStatus = {submitted:0,not_submitted:0,draft:0,not_required:0,unknown:0};
  for (const assignment of assignments) byStatus[assignment.status]++;
  const statusOrder = {not_submitted:0,draft:0,submitted:1,not_required:1,unknown:2};
  assignments.sort((a,b) => period==='earlier'?(b.term.localeCompare(a.term)||a.title.localeCompare(b.title)):statusOrder[a.status]-statusOrder[b.status]);
- const limit = 25;
+ const limit = period && period!=='earlier'?100:25;
  return {enabled:true, courses:[], pages:[], counts:{pages:0,activities:assignments.length,gradeRows:0},
    assignmentCoverage:{coursesChecked:courses.length,total:assignments.length,byStatus,...(period==='earlier'?{beforeTerm:newestTerm}:{}),scope:'Imported course snapshots; missing submission pages are unknown.'},
    assignments:assignments.slice(offset,offset+limit),
    assignmentPage:{offset,limit,nextOffset:offset+limit<assignments.length?offset+limit:null}};
 }
 
-function quizView(db, owner, courses, offset, query, records) {
+function quizView(db, owner, courses, offset, query, records, period) {
  const selected = new Map(courses.map(course => [course.id, course]));
  const rows = (records??db.prepare(`
    SELECT a.course_id courseId, a.title, a.availability, a.source_key sourceKey, p.payload, p.captured_at capturedAt
@@ -171,7 +173,7 @@ function quizView(db, owner, courses, offset, query, records) {
    ORDER BY a.course_id, a.position
  `).all(owner)).filter(row => selected.has(row.courseId) &&
    (!query || row.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
- const quizzes = rows.map(({payload,sourceKey,courseId,title,capturedAt,availability}) => {
+ let quizzes = rows.map(({payload,sourceKey,courseId,title,capturedAt,availability}) => {
    const page = typeof payload==='string'?JSON.parse(payload):payload;
    const tables = page?.tables ?? [];
    const setting = labels => tables.flat().find(row => row.length === 2 &&
@@ -179,12 +181,13 @@ function quizView(db, owner, courses, offset, query, records) {
    const reviewSetting = labels => page?.quizReview?.summary.find(row =>
      labels.includes(row[0]?.trim().toLowerCase()))?.[1]?.trim() || null;
    const url = page ? '/dtm/course/import-'+courseId+'?source='+encodeURIComponent(sourceKey) : null;
+   const opensText=setting(['opens','open time','開始時間','開放時間']);
+   const closesText=setting(['closes','close time','結束時間','關閉時間']);
    // Preserve explicit labels. Never infer an attempt from a listing or grade.
    return {
      courseId, courseTitle:selected.get(courseId).title, term:selected.get(courseId).term,
      title, availability, capturedAt, detailAvailable:Boolean(page),
-     opensText:setting(['opens','open time','開始時間','開放時間']),
-     closesText:setting(['closes','close time','結束時間','關閉時間']),
+     opensText, closesText, opensTaipei:moodleCalendarDate(opensText), closesTaipei:moodleCalendarDate(closesText),
      attemptsAllowedText:setting(['attempts allowed','允許作答次數','允許作答的次數']),
      attemptsRemainingText:setting(['attempts remaining','剩餘作答次數']),
      attemptStatusText:setting(['attempt status','作答狀態','嘗試狀態']) ??
@@ -196,7 +199,8 @@ function quizView(db, owner, courses, offset, query, records) {
      sourceUrl:sourceKey ? sourceOrigin+sourceKey : null,
    };
  });
- const limit = 25;
+ if(period)quizzes=quizzes.filter(row=>[row.opensTaipei,row.closesTaipei].some(value=>value?.startsWith(period+'-')));
+ const limit = period?100:25;
  return {enabled:true,courses:[],pages:[],counts:{pages:0,activities:quizzes.length,gradeRows:0},
    quizCoverage:{coursesChecked:courses.length,total:quizzes.length,detailCaptured:quizzes.filter(quiz=>quiz.detailAvailable).length},
    quizzes:quizzes.slice(offset,offset+limit),
@@ -208,7 +212,11 @@ export async function readLibrary(account,query={}){
  if(query.view!==undefined&&!['coverage','grades','courses','activities','materials','assignments','quizzes','assets','page-media'].includes(query.view))throw Object.assign(Error('Invalid Moodle library view.'),{status:400});
  for(const key of ['course_id','page_key','q','term'])if(query[key]!==undefined&&(typeof query[key]!=='string'||!query[key].trim()||query[key].length>(key==='page_key'?1000:200)))throw Object.assign(Error('Invalid Moodle selector.'),{status:400});
  if(query.course_id!==undefined&&!/^\d{1,12}$/.test(query.course_id))throw Object.assign(Error('Choose an imported course.'),{status:400});
- if(query.period!==undefined&&(query.view!=='assignments'||query.period!=='earlier'||query.term!==undefined||query.course_id!==undefined))throw Object.assign(Error('Choose a supported Moodle assignment period.'),{status:400});
+ if(query.period!==undefined){
+  const earlier=query.view==='assignments'&&query.period==='earlier'&&query.term===undefined&&query.course_id===undefined;
+  const month=['assignments','quizzes'].includes(query.view)&&typeof query.period==='string'&&/^(?:20\d\d|2100)-(?:0[1-9]|1[0-2])$/u.test(query.period);
+  if(!earlier&&!month)throw Object.assign(Error('Choose a supported Moodle activity period.'),{status:400});
+ }
  if(query.kind!==undefined&&(query.view!=='activities'||!['assign','forum','page','quiz','url','workshop','resource','folder'].includes(query.kind)))throw Object.assign(Error('Choose a supported Moodle activity type.'),{status:400});
  const offset=query.offset===undefined?0:Number(query.offset);if(!Number.isSafeInteger(offset)||offset<0||offset>100000||query.offset!==undefined&&!/^\d+$/.test(String(query.offset)))throw Object.assign(Error('Invalid activity offset.'),{status:400});
  if(query.view==='page-media'&&(!query.course_id||!/^\/mod\/page\/view\.php\?id=\d{1,12}$/u.test(query.page_key??'')||
@@ -232,7 +240,7 @@ export async function readLibrary(account,query={}){
  if(query.term)courses=courses.filter(c=>c.term===query.term);
  if(query.view==='courses'&&query.q){const words=query.q.toLocaleLowerCase().trim().split(/\s+/);courses=courses.filter(c=>words.every(w=>[c.title,c.code,c.instructor,c.term].some(v=>v.toLocaleLowerCase().includes(w))));}
  if(query.view==='assignments')return assignmentView(db,user.id,courses,offset,query.q,query.period);
- if(query.view==='quizzes')return quizView(db,user.id,courses,offset,query.q);
+ if(query.view==='quizzes')return quizView(db,user.id,courses,offset,query.q,undefined,query.period);
  const selectedIds=new Set(courses.map(c=>c.id));
  for(const course of courses){const rows=db.prepare('SELECT g.cells FROM grade_rows g JOIN pages p ON p.owner=g.owner AND p.key=g.page_key WHERE g.owner=? AND p.course_id=? AND p.key LIKE ? ORDER BY g.row_index').all(user.id,course.id,'/grade/report/user/%');const total=rows.map(r=>JSON.parse(r.cells)).find(r=>r[0]==='課程總分');course.gradeText=total?.[2]??null;course.rangeText=total?.[3]??null;course.percentageText=total?.[4]??null;course.rankText=total?.[5]??null;course.url='/dtm/course/import-'+course.id+'/grades';course.courseUrl='/dtm/course/import-'+course.id;course.gradeReportAvailable=Boolean(db.prepare('SELECT 1 FROM pages WHERE owner=? AND course_id=? AND key LIKE ? LIMIT 1').get(user.id,course.id,'/grade/report/user/%'));}
  const pending=query.view==='coverage'?db.prepare('SELECT a.course_id courseId,a.source_key sourceKey,a.title FROM activities a LEFT JOIN pages p ON p.owner=a.owner AND p.key=a.source_key WHERE a.owner=? AND a.source_key IS NOT NULL AND p.key IS NULL ORDER BY a.course_id,a.position').all(user.id):undefined;
@@ -304,7 +312,7 @@ async function readPostgresLibrary(account,query,offset) {
    (query.view!=='courses'||!query.q||query.q.toLocaleLowerCase().trim().split(/\s+/u)
      .every(word=>[course.title,course.code,course.instructor,course.term].some(field=>field.toLocaleLowerCase().includes(word)))));
  if(query.view==='assignments')return assignmentView(null,null,courses,offset,query.q,query.period,data.activities);
- if(query.view==='quizzes')return quizView(null,null,courses,offset,query.q,data.activities);
+ if(query.view==='quizzes')return quizView(null,null,courses,offset,query.q,data.activities,query.period);
  const selected=new Set(courses.map(course=>course.id));
  const gradeRows=new Map();
  for(const grade of data.grades){

@@ -1746,3 +1746,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify owner-scoped communication reads and draft/pending cancellation.
 - [x] Add the inbox, outgoing requests, and sign-in return path.
 - [ ] Verify the signed-in production inbox and outgoing view.
+
+## [Issue #138] Moodle calendar
+
+- [x] Add the month calendar and date-scoped reads for saved Moodle activities.
+- [ ] Verify the production release and signed-in rendering.
+- [ ] Compare university-only event controls and access once the official workspace is visible.
