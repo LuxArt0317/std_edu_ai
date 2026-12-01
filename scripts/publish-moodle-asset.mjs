@@ -22,7 +22,7 @@ const moodleFile = sourceUrl.origin === 'https://dtm.stu.edu.tw' && sourceUrl.pa
 if (!moodleFile && !externalFile) throw Error('Unsupported Moodle file link.');
 if (externalFile && !ownerEmail) throw Error('External file imports require the expected cloud account email.');
 const filename = externalFile ? basename(file) : decodeURIComponent(basename(sourceUrl.pathname));
-if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx|zip|ppt)$/iu.test(filename)) ||
+if (!filename || filename.length > 255 || /[\x00-\x1f\x7f/\\]/u.test(filename) || (driveFile && !/\.(?:pdf|csv|odt|pptx|zip|ppt|sql|jpe?g)$/iu.test(filename)) ||
     (slidesFile && !/\.pptx$/iu.test(filename))) {
   throw Error('Invalid Moodle filename.');
 }
@@ -46,6 +46,21 @@ if (bytes.length !== info.size || /^\s*(?:<!doctype html|<html)/iu.test(bytes.su
 }
 if (driveFile && /[.]pdf$/iu.test(filename) && bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
   throw Error('The downloaded Drive file is not a PDF.');
+}
+if (driveFile && /[.]sql$/iu.test(filename)) {
+  const bom = bytes.length >= 2 ? bytes.readUInt16BE(0) : 0;
+  const encoding = bom === 0xfffe ? 'utf-16le' : bom === 0xfeff ? 'utf-16be' : 'utf-8';
+  const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  if (/[\x00-\x08\x0e-\x1f]/u.test(text) || !/\b(?:select|insert|update|create|alter|delete|drop|use|set|go)\b/iu.test(text)) {
+    throw Error('The downloaded course script is not recognizable SQL text.');
+  }
+}
+if (driveFile && /[.]jpe?g$/iu.test(filename) &&
+    (!bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')) ||
+     execFileSync('file', ['-b', '--mime-type', file], {
+       encoding: 'utf8', timeout: 5000, maxBuffer: 1024,
+     }).trim() !== 'image/jpeg')) {
+  throw Error('The downloaded course guide is not a JPEG image.');
 }
 if (driveFile && /[.]csv$/iu.test(filename)) {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);

@@ -1728,3 +1728,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Add a bounded multipart storage scheme that preserves existing downloads.
 - [ ] Verify owner-only part access and exact assembly with the 57 MB textbook.
 - [ ] Verify the complete signed-in download in production.
+
+## [Issue #138] Restore Database originals and the setup guide
+
+- [x] Verify the fifteen Database folder entries and the exact original setup guide link.
+- [ ] Preserve the ten PDFs, five SQL files and one JPEG in private storage.
+- [ ] Verify live signed-in file controls, exact readback and guest denial.

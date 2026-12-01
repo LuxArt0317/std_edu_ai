@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Preserve SQL teaching files and original JPEG guides as private Moodle downloads (#138).
+
 - Download larger private Moodle course files with their original bytes (#138).
 
 - Preserve original legacy PowerPoint files in the private Moodle library (#138).
