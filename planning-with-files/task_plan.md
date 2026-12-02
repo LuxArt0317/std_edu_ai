@@ -1784,4 +1784,4 @@ All53question quality goal remains open; this release does not claim full privat
 
 - [x] Register a two-stage guidance search and read for the default Hosted workflow.
 - [x] Verify candidate-only responses, the chosen entry read, and API packaging.
-- [ ] Expand the source catalog after observing agent behavior with the pilot.
+- [x] Index all 53 FAQ questions with summaries and source links.

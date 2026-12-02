@@ -225,9 +225,26 @@ test('Hosted guidance search returns candidates before a chosen entry supplies f
     },
   });
   assert.equal(result.status, 'answered');
-  assert.deepEqual(outputs[0], [{
-    id: 'student-leave', question: 'How do I file leave for a class or school day?',
+  const candidates = outputs[0] as Record<string, unknown>[];
+  assert.deepEqual(candidates.slice(0, 1), [{
+    id: 'student-leave', question: 'Where is the leave (請假) section?',
     summary: 'Report an absence from one or more classes or school days.',
   }]);
+  assert.ok(candidates.every(candidate => Object.keys(candidate).sort().join(',') === 'id,question,summary'));
   assert.match(JSON.stringify(outputs[1]), /\/school-affairs\/services\/leave/u);
+});
+
+
+test('Hosted guidance indexes every canonical FAQ question without answer prose', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const {readCampusGuidance} = await import('../../server/campusGuidance.js');
+  const faq = await readFile(new URL('../../docs/question-answer/README.md', import.meta.url), 'utf8');
+  const questions = [...faq.matchAll(/^### (Q\d{2})[.] (.+)$/gmu)];
+  assert.equal(questions.length, 53);
+  for (const [, number, question] of questions) {
+    const id = number === 'Q11' ? 'student-leave' : number === 'Q12' ? 'student-leave-history' : number.toLowerCase();
+    const entry = readCampusGuidance(id);
+    assert.equal(entry?.question, question);
+    if (!['Q11', 'Q12'].includes(number)) assert.deepEqual(entry?.facts, []);
+  }
 });

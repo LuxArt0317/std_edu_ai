@@ -1,6 +1,8 @@
+import {faqGuidance} from './campusGuidanceFaq.js';
+
 const entries = [
   {
-    id: 'student-leave', question: 'How do I file leave for a class or school day?',
+    id: 'student-leave', question: 'Where is the leave (請假) section?',
     summary: 'Report an absence from one or more classes or school days.',
     terms: 'file leave miss missing absent absence sick illness classes report filing apply excused tomorrow 請假 缺席 病假 學生請假',
     facts: [
@@ -16,7 +18,7 @@ const entries = [
     source: 'Campus FAQ Q11',
   },
   {
-    id: 'student-leave-history', question: 'Where do I check my leave request status?',
+    id: 'student-leave-history', question: 'How many leaves have I already used?',
     summary: 'Find the signed-in page for submitted requests and approval status.',
     terms: 'leave history approved approval pending denied rejected status request count checked 請假紀錄 查詢 核准',
     facts: [
@@ -34,18 +36,20 @@ const entries = [
     links: [],
     source: 'Campus FAQ, Grades, leave & records',
   },
+  ...faqGuidance,
 ];
 
 const normalize = value => value.normalize('NFKC').toLowerCase();
 const englishWords = value => value.match(/[a-z0-9]+/gu) ?? [];
+const commonWords = new Set('a an and are at be can do for from get how i in is it me my of on or that the there to what when where which who will with you'.split(' '));
 
 export function searchCampusGuidance(query) {
   if (typeof query !== 'string' || !query.trim() || query.length > 300) throw Error('Invalid guidance query');
   const normalized = normalize(query);
-  const words = new Set(englishWords(normalized));
-  return entries.map(({id, question, summary, terms}) => {
-    const english = new Set(englishWords(normalize(terms)));
-    const chinese = terms.match(/\p{Script=Han}+/gu) ?? [];
+  const words = new Set(englishWords(normalized).filter(word=>!commonWords.has(word)));
+  return entries.map(({id, question, summary, terms = ''}) => {
+    const english = new Set(englishWords(normalize(question+' '+summary+' '+terms)));
+    const chinese = (question+' '+summary+' '+terms).match(/\p{Script=Han}+/gu) ?? [];
     const score = [...words].filter(word => english.has(word)).length +
       chinese.filter(term => normalized.includes(term)).length;
     return {id, question, summary, score};
@@ -59,6 +63,6 @@ export function readCampusGuidance(id) {
   if (typeof id !== 'string' || id.length > 80) throw Error('Invalid guidance entry ID');
   const entry = entries.find(candidate => candidate.id === id);
   if (!entry) return null;
-  const {question, summary, facts, links, source} = entry;
+  const {question, summary, facts = [], links, source} = entry;
   return {id, question, summary, facts, links, source};
 }

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Index all 53 campus FAQ questions in the Hosted guidance tool (#218).
+
 - Add opt-in campus guidance search and entry reads to the Hosted OpenAI tool catalog (#218).
 
 - Add dedicated signed-in Moodle material, activity, assignment, quiz, and file tools to the default Hosted OpenAI workflow (#138).
