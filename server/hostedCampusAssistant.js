@@ -103,8 +103,8 @@ const moodleReads = {
 
 const studentReads={
   get_my_official_timetable:{
-    description:'Read captured School Affairs timetable with rooms, weekday, exact periods and unscheduled courses. Use this for current and historical timetable questions. Optional academic_year is the Taiwan academic year (for example 115), semester is 一, 二, or 暑. An empty checked grid and an uncaptured semester are different. Weekday 1 is Monday, timezone Asia/Taipei.',
-    selectors:['academic_year','semester'],
+    description:'Read captured School Affairs timetable with rooms, weekday, exact periods and unscheduled courses. Use this for current and historical timetable questions. Optional academic_year is the Taiwan academic year (for example 115), semester is 一, 二, or 暑, and phase is 初選, 加退選, 棄選, or 暑一. A course can appear in multiple phase snapshots. An empty checked grid and an uncaptured semester are different. Weekday 1 is Monday, timezone Asia/Taipei.',
+    selectors:['academic_year','semester','phase'],
     read:async(account,deadline,selectors)=>({
       source:'STU School Affairs My Timetable',
       url:'https://infosys.stu.edu.tw/WebSelectCourse/SelectCourse/QryMyCourse',

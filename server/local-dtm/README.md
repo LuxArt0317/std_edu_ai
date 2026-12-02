@@ -131,4 +131,4 @@ The default Hosted OpenAI workflow exposes dedicated read tools for materials, a
 
 The Hosted timetable tool reads teacher names from the owner’s saved Moodle course metadata and meeting days, times, rooms, and instructors from verified School Affairs sections. Each source reports its availability separately.
 
-The Hosted tool `get_my_official_timetable` reads owner-scoped School Affairs captures by Taiwan academic year and semester. Each capture retains the selection phase, capture time, exact periods and unscheduled courses. Local reads use the private Moodle SQLite database. Hosted reads require the timetable migration and privately imported records in Postgres.
+The Hosted tool `get_my_official_timetable` reads owner-scoped School Affairs captures by Taiwan academic year, semester, and selection phase. Each capture retains the selection phase, capture time, exact periods and unscheduled courses. Local reads use the private Moodle SQLite database. Hosted reads require the timetable migration and privately imported records in Postgres.

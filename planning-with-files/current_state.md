@@ -847,3 +847,5 @@ The Hosted timetable tool is local and passed fixture checks. The STU Moodle das
 The Hosted timetable tool now combines the account’s two existing database reads. The actual university timetable and account-level row coverage remain unverified pending authenticated access.
 
 - #94: School Affairs exposed 114–116. Saved nine year/semester captures in the owner’s private SQLite database, including 33 periods for 11 Moodle-linked courses. The Postgres migration and Hosted year tool are local. Production import remains pending.
+
+- #94: The private local capture now covers all 36 visible year, term and phase combinations. Production publishing remains pending.

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add selection-phase filtering to the Hosted timetable tool (#94).
+
 - Add an owner-scoped School Affairs timetable capture store and Hosted academic-year and semester lookup (#94).
 
 - Connect saved Moodle instructors and verified School Affairs classrooms to the Hosted timetable tool (#94).

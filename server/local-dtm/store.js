@@ -62,14 +62,16 @@ async function open(create=false){
  CREATE TABLE IF NOT EXISTS grade_rows(owner TEXT NOT NULL,page_key TEXT NOT NULL,table_index INTEGER NOT NULL,row_index INTEGER NOT NULL,cells TEXT NOT NULL,PRIMARY KEY(owner,page_key,table_index,row_index),FOREIGN KEY(owner,page_key) REFERENCES pages(owner,key));`);return db;
 }
 /** Read captured official timetable grids for the authenticated owner. */
-export async function readSchoolTimetableCaptures(account, {academic_year, semester} = {}){
+export async function readSchoolTimetableCaptures(account, {academic_year, semester, phase} = {}){
  const {id}=principal(account);
  if(academic_year!==undefined&&!/^(?:1[0-9]{2}|200)$/.test(academic_year)||
-    semester!==undefined&&!['一','二','暑'].includes(semester))throw new AffairsWorkspaceError('Invalid timetable year or semester.',400);
+    semester!==undefined&&!['一','二','暑'].includes(semester)||
+    phase!==undefined&&!['初選','加退選','棄選','暑一'].includes(phase))throw new AffairsWorkspaceError('Invalid timetable year, semester or selection phase.',400);
  if(postgresLibrary()){
   const params=new URLSearchParams({owner:'eq.'+id,select:'academic_year,semester,phase,captured_at,meetings,unscheduled',order:'academic_year.desc,semester.asc,phase.asc',limit:'100'});
   if(academic_year)params.set('academic_year','eq.'+academic_year);
   if(semester)params.set('semester','eq.'+semester);
+  if(phase)params.set('phase','eq.'+phase);
   const remaining=Math.min(12000,(account.requestDeadline??Infinity)-Date.now());
   if(remaining<=0)throw new AffairsWorkspaceError('Timetable lookup deadline reached.',503);
   const response=await fetch(postgresProject(account)+'/rest/v1/school_timetable_captures?'+params,{
@@ -83,8 +85,8 @@ export async function readSchoolTimetableCaptures(account, {academic_year, semes
  try{
   return db.prepare(`SELECT academic_year,semester,phase,captured_at,meetings,unscheduled
    FROM school_timetable_captures WHERE owner=? AND (? IS NULL OR academic_year=?)
-   AND (? IS NULL OR semester=?) ORDER BY academic_year DESC,semester,phase LIMIT 100`)
-   .all(id,academic_year??null,academic_year??null,semester??null,semester??null)
+   AND (? IS NULL OR semester=?) AND (? IS NULL OR phase=?) ORDER BY academic_year DESC,semester,phase LIMIT 100`)
+   .all(id,academic_year??null,academic_year??null,semester??null,semester??null,phase??null,phase??null)
    .map(row=>({...row,meetings:JSON.parse(row.meetings),unscheduled:JSON.parse(row.unscheduled)}));
  }finally{db.close();}
 }

@@ -753,3 +753,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - 2026-12-02 [#94] Connected saved Moodle course instructors and verified School Affairs section instructors and rooms. Verified Hosted tool output for populated, empty and unavailable schedule responses.
 
 - #94: Checked all nine visible year/semester combinations at the withdrawal phase (summer at Summer I), saved the captures privately and checked year, term and owner isolation. All 11 Hosted API tests passed.
+
+- #94: Checked all 36 official combinations and verified local readback with phase filtering. Nine grids contained courses. The local database holds 93 scheduled period entries across phase snapshots and 12 unscheduled course entries.

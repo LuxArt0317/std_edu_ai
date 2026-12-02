@@ -1807,3 +1807,5 @@ All53question quality goal remains open; this release does not claim full privat
 
 - [x] Check all visible School Affairs timetable years and add the year-filtered Hosted reader.
 - [ ] Apply the timetable migration and publish private captures to the production project.
+
+- [x] Copy all available timetable phases into private local storage and add the phase selector.
