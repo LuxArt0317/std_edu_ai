@@ -305,7 +305,7 @@ export async function loadOwnClassSchedule(account,{deadline=Date.now()+12000}={
 
   const scoped={...account,requestDeadline:Math.min(deadline,account.requestDeadline??Infinity,Date.now()+12000)};
   const rows=await request(scoped,'affairs_enrollments',{query:{
-    select:'status,student:affairs_students!inner(user_id),section:affairs_sections!inner(weekday,starts_at,ends_at,room,course:affairs_courses!inner(code,title),term:affairs_terms!inner(label,starts_on,ends_on))',
+    select:'status,student:affairs_students!inner(user_id),section:affairs_sections!inner(weekday,starts_at,ends_at,room,instructor,course:affairs_courses!inner(code,title),term:affairs_terms!inner(label,starts_on,ends_on))',
     'student.user_id':'eq.'+userId,
     source_mode:'eq.verified',
     'section.source_mode':'eq.verified',
@@ -326,7 +326,8 @@ export async function loadOwnClassSchedule(account,{deadline=Date.now()+12000}={
     meetings:rows.slice(0,100).map(({status,section})=>({
       status,courseCode:section.course.code,courseTitle:section.course.title,term:section.term.label,
       termStartsOn:section.term.starts_on,termEndsOn:section.term.ends_on,
-      weekday:section.weekday,startsAt:section.starts_at,endsAt:section.ends_at,room:section.room,
+      weekday:section.weekday,startsAt:section.starts_at,endsAt:section.ends_at,
+      room:section.room?.trim()||null,instructor:section.instructor?.trim()||null,
     })),
   };
 }

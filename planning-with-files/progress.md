@@ -749,3 +749,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 
 
 - 2026-12-02 [#94] Checked Moodle navigation and added a read-only Hosted timetable tool. Syntax and fixture checks passed. Actual timetable retrieval remains pending authenticated source access.
+
+- 2026-12-02 [#94] Connected saved Moodle course instructors and verified School Affairs section instructors and rooms. Verified Hosted tool output for populated, empty and unavailable schedule responses.

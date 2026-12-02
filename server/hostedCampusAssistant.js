@@ -103,8 +103,26 @@ const moodleReads = {
 
 const studentReads={
   get_my_class_schedule:{
-    description:'Read verified saved class days, start and end times, classrooms and semester dates for the signed-in student. Weekday 1 is Monday and 7 is Sunday, in Asia/Taipei. Use for class timetable, upcoming classes and rooms. An empty result means no verified schedule was available from this source. Moodle activity dates, deadlines and personal calendar events cannot establish a regular class timetable.',
-    read:(account,deadline)=>loadOwnClassSchedule(account,{deadline}),
+    description:'Use for my class schedule, rooms or teachers. Read verified School Affairs meetings and saved Moodle course instructors for the signed-in student. Weekday 1 is Monday in Asia/Taipei. Moodle instructor records do not establish room or time. Relate the sources only when course code and term agree. Report missing fields or unavailable sources without guessing.',
+    read:async(account,deadline)=>{
+      const [schedule,moodle]=await Promise.allSettled([
+        loadOwnClassSchedule(account,{deadline}),
+        readLibrary({...account,requestDeadline:Math.min(deadline,account.requestDeadline??Infinity)},{view:'courses'}),
+      ]);
+      const timetable=schedule.status==='fulfilled'?schedule.value:null;
+      const courses=moodle.status==='fulfilled'&&moodle.value.enabled?moodle.value.courses:null;
+      return {
+        schoolAffairs:timetable
+          ?{...timetable,status:timetable.meetings.length?'found':'empty'}
+          :{status:'unavailable'},
+        moodle:courses
+          ?{status:courses.length?'found':'empty',url:'/dtm',courses:courses.map(course=>({
+            code:course.code,title:course.title,term:course.term,
+            instructor:course.instructor?.trim()||null,url:course.courseUrl,
+          }))}
+          :{status:'unavailable'},
+      };
+    },
   },
   get_my_moodle_personal_calendar:{
     description:'Read personal events overlapping the next 30 days on the signed-in Moodle calendar, in Taipei time. This does not include course deadlines or university events.',

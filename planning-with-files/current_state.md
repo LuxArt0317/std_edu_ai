@@ -843,3 +843,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 ## 2 December 2026 update [Issue #94]
 
 The Hosted timetable tool is local and passed fixture checks. The STU Moodle dashboard redirected to sign-in, so an actual timetable import has not been verified.
+
+The Hosted timetable tool now combines the account’s two existing database reads. The actual university timetable and account-level row coverage remain unverified pending authenticated access.

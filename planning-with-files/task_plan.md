@@ -1803,3 +1803,4 @@ All53question quality goal remains open; this release does not claim full privat
 
 - [x] Add the verified, account-scoped schedule reader and Hosted tool.
 - [ ] Verify a signed-in STU timetable source and import actual meeting records.
+- [x] Connect stored Moodle instructors and verified School Affairs rooms and instructors in the Hosted timetable tool.

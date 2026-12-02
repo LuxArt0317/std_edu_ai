@@ -304,3 +304,67 @@ test('Hosted cutoff composes a partial response from completed reads when the Ho
   assert.equal(result.answer,'Open the Student Leave form.');
   assert.ok(result.activity?.some(step=>step.label==='Returned a partial answer'));
 });
+
+test('Hosted timetable keeps Moodle instructors when School Affairs is empty or unavailable',async t=>{
+  const previous=process.env.MOODLE_LIBRARY_BACKEND;
+  process.env.MOODLE_LIBRARY_BACKEND='postgres';
+  t.after(()=>{
+    if(previous===undefined)delete process.env.MOODLE_LIBRARY_BACKEND;
+    else process.env.MOODLE_LIBRARY_BACKEND=previous;
+  });
+  const id='10000000-0000-4000-8000-000000000001';
+  const course={id:'12',code:'STAT',title:'Statistics',term:'Term 1',instructor:'Professor Lin'};
+  let scheduleStatus='found';
+  t.mock.method(globalThis,'fetch',async (target:RequestInfo|URL,init?:RequestInit)=>{
+    const url=new URL(String(target));
+    assert.equal(new Headers(init?.headers).get('authorization'),'Bearer '+fixtureToken);
+    if(url.pathname==='/rest/v1/rpc/read_moodle_library'){
+      assert.equal(JSON.parse(String(init?.body)).p_view,'courses');
+      return Response.json({courses:[course],activities:[],grades:[],pages:[]});
+    }
+    assert.equal(url.pathname,'/rest/v1/affairs_enrollments');
+    assert.equal(url.searchParams.get('student.user_id'),'eq.'+id);
+    assert.equal(url.searchParams.get('section.source_mode'),'eq.verified');
+    assert.match(url.searchParams.get('select')??'',/room,instructor/);
+    if(scheduleStatus==='unavailable')return new Response(null,{status:503});
+    return Response.json(scheduleStatus==='empty'?[]:[{
+      status:'enrolled',student:{user_id:id},section:{
+        weekday:1,starts_at:'09:00:00',ends_at:'10:00:00',room:'A201',instructor:'Professor Lin',
+        course:{code:course.code,title:course.title},term:{label:course.term,starts_on:'2026-09-01',ends_on:'2027-01-01'},
+      },
+    }]);
+  });
+  const {runHostedCampusAgent}=await import('../../server/hostedCampusAssistant.js');
+  for(scheduleStatus of ['found','empty','unavailable']){
+    let submitted='';
+    const name='get_my_class_schedule';
+    await runHostedCampusAgent('Who teaches my classes and what rooms are they in?',{
+      apiKey:'fixture-only',
+      account:{user:{id,email:'student@example.test'},url:accountOrigin,key:'fixture',token:fixtureToken},
+      fetchSession:async(target:RequestInfo|URL,init?:RequestInit)=>{
+        const body=JSON.parse(String(init?.body));
+        if(String(target).endsWith('/events')){
+          submitted=body.events[0].output;
+          return Response.json({});
+        }
+        assert.ok(body.agent.tools.some((tool:{name:string})=>tool.name===name));
+        return new Response([
+          {type:'agent.session.requires_action',session:{id:'fixture-session',required_actions:[
+            {type:'function_call',turn_id:'turn-fixture',call_id:'schedule',name,arguments:{}},
+          ]}},
+          {type:'agent.session.turn.output_text.delta',delta:'Here is what I found.'},
+          {type:'agent.session.turn.completed'},
+        ].map(event=>'data: '+JSON.stringify(event)+'\n\n').join(''));
+      },
+    });
+    assert.ok(submitted);
+    const {data}=JSON.parse(submitted);
+    assert.equal(data.schoolAffairs.status,scheduleStatus);
+    assert.equal(data.moodle.courses[0].instructor,'Professor Lin');
+    assert.equal(data.moodle.courses[0].room,undefined);
+    if(scheduleStatus==='found'){
+      assert.equal(data.schoolAffairs.meetings[0].room,'A201');
+      assert.equal(data.schoolAffairs.meetings[0].instructor,'Professor Lin');
+    }
+  }
+});
