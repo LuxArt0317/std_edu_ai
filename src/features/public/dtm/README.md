@@ -59,3 +59,17 @@ The private Moodle Calendar combines dated personal assignment records with save
 Calendar personal events are stored in the signed-in account’s private database rows. Add, edit, or delete them in the calendar. A personal event may span multiple days. Dates and times use Taipei wall time and are separate from university Moodle events.
 
 The calendar export downloads a standard iCalendar file for the selected day or month. Choose course activities, personal events, or both. Dates are serialized in UTC from Taipei time. Links open saved stu.best activities. The file is created in the browser from the loaded account data.
+
+The signed-in course catalog opens at /dtm/courses. It lists the current account’s saved Moodle courses and supports search by course name, code, and instructor, with a semester filter. The home semester links and recognized Moodle index aliases open this page. The page links to the university catalog for school-wide browsing.
+
+The hosted assistant’s read-only personal calendar tool checks the next 30 days in Taipei time. It uses the signed-in account and returns event titles and times. Course deadlines remain available through the Moodle activity tools.
+
+Saved Moodle course search URLs preserve their search term when returning from sign-in.
+
+Local Moodle course view aliases resolve to saved courses. Supported activity and quiz-review links return to their original selection after sign-in, subject to the existing owner-scoped reads.
+
+Imported activity links request the exact owned page when it falls outside the course overview response. Lookup errors and uncaptured activities have separate messages.
+
+Imported quiz introductions can play saved M4A recordings inline. Playback uses the same account-scoped storage as the download control.
+
+Published Google Slides links on imported pages offer an on-demand preview. The preview loads from Google without a referrer.

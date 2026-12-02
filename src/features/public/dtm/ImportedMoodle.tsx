@@ -49,7 +49,13 @@ export function DtmImport({userId}:{userId:string}){
  </details></main>;
 }
 const key=(url:string)=>{const u=new URL(url,'https://dtm.stu.edu.tw');u.searchParams.sort();return u.pathname+u.search;};
-function SavedMoodleFile({asset,title,url,t}:{asset:ImportedAsset;title:string;url:string;t:DtmTranslate}){
+// The publisher moved this PDF without changing its textbook edition.
+function originalMaterialUrl(url:string){
+ const base='https://assets.openstax.org/oscms-prodcms/media/documents/';
+ return url===base+'Introductory_Business_Statistics_2e_-_WEB.pdf'
+  ? base+'introductory-business-statistics-2e_-_WEB.pdf' : url;
+}
+function SavedMoodleFile({asset,title,url,courseId,t}:{asset:ImportedAsset;title:string;url:string;courseId:string;t:DtmTranslate}){
  const [failed,setFailed]=useState(false);
  const [busy,setBusy]=useState(false);
  const [ready,setReady]=useState<string>();
@@ -72,7 +78,16 @@ function SavedMoodleFile({asset,title,url,t}:{asset:ImportedAsset;title:string;u
    const client=affairsClient;
    if(!client)throw Error();
    const {data:{session}}=await client.auth.getSession();
-   if(!session||!asset.storage_path.startsWith(session.user.id+'/')||controller.signal.aborted)throw Error();
+   if(!session||controller.signal.aborted)throw Error();
+   if(asset.local_asset_id){
+    const file=await readStagedAsset(courseId,asset.local_asset_id,session.access_token,
+     AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]));
+    const {data:{session:active}}=await client.auth.getSession();
+    if(active?.user.id!==session.user.id||controller.signal.aborted)throw Error();
+    setReady(URL.createObjectURL(file));
+    return;
+   }
+   if(!asset.storage_path.startsWith(session.user.id+'/')||controller.signal.aborted)throw Error();
    const storage=client.storage.from('private-moodle-assets');
    if(asset.byte_size!==undefined&&asset.byte_size>moodleSingleObjectLimit){
     const file=await assembleMoodleAsset(asset.storage_path,asset.byte_size,async path=>{
@@ -104,47 +119,79 @@ function SavedMoodleFile({asset,title,url,t}:{asset:ImportedAsset;title:string;u
  }
  return <><button type="button" className="dtm-saved-file" disabled={busy} onClick={()=>void download()}>{busy?t('正在準備下載…','Preparing download…'):title}</button>
   {ready&&<span role="status"> <a href={ready} rel="noreferrer" download={asset.filename}>{t('儲存檔案','Save file')}</a></span>}
-  {failed&&<span role="status"> {t('已儲存的下載檔案無法使用。','The saved download is unavailable.')} <a href={url} target="_blank" rel="noopener noreferrer">{t('開啟原始檔案','Open original file')}</a></span>}</>;
+  {failed&&<span role="status"> {t('已儲存的下載檔案無法使用。','The saved download is unavailable.')} <a href={originalMaterialUrl(url)} target="_blank" rel="noopener noreferrer">{t('開啟原始檔案','Open original file')}</a></span>}</>;
 }
 const pngSignature=[137,80,78,71,13,10,26,10];
 
-function PrivateQuizImage({asset,title,userId}:{asset:ImportedAsset;title:string;userId:string}){
+async function readStagedAsset(courseId:string,assetId:string,token:string,signal:AbortSignal){
+ const params=new URLSearchParams({scope:'dtm-local-file',course_id:courseId,asset_id:assetId});
+ const response=await fetch('/api/affairs-data?'+params,{signal,headers:{Authorization:'Bearer '+token}});
+ if(!response.ok)throw Error('Saved Moodle file is unavailable.');
+ return response.blob();
+}
+
+function PrivateQuizMedia({asset,title,userId,courseId,kind}:{asset:ImportedAsset;title:string;userId:string;courseId:string;kind:"image"|"audio"}){
  const path=asset.storage_path;
- const [image,setImage]=useState<{userId:string;path:string;url:string}>();
+ const stagedId=asset.local_asset_id;
+ const mediaKey=courseId+':'+kind+':'+(stagedId??path);
+ const [media,setMedia]=useState<{userId:string;path:string;url:string}>();
  useEffect(()=>{
   const controller=new AbortController();
   let objectUrl:string|undefined;
   async function load(){
    const client=affairsClient;
-   if(!client||!path.startsWith(userId+'/'))return;
+   if(!client||(!stagedId&&!path.startsWith(userId+'/')))return;
    const {data:{session}}=await client.auth.getSession();
    if(session?.user.id!==userId||controller.signal.aborted)return;
-   const {data,error}=await client.storage.from('private-moodle-assets').download(path,{},{
-    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),
-   });
-   if(error||!data||data.size<8||data.size>25000000||controller.signal.aborted)return;
+   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
+   const data=stagedId
+    ? await readStagedAsset(courseId,stagedId,session.access_token,signal)
+    : (await client.storage.from('private-moodle-assets').download(path,{},{signal})).data;
+   if(!data||data.size<8||data.size>25000000||controller.signal.aborted)return;
    // Imported attachments are stored as bytes. Validate the type before rendering.
    const header=new Uint8Array(await data.slice(0,pngSignature.length).arrayBuffer());
-   if(!pngSignature.every((value,index)=>header[index]===value)||controller.signal.aborted)return;
+   const valid=kind==='image'
+    ? pngSignature.every((value,index)=>header[index]===value)
+    : String.fromCharCode(...header.subarray(4,8))==='ftyp';
+   if(!valid||controller.signal.aborted)return;
    const {data:{session:active}}=await client.auth.getSession();
    if(active?.user.id!==userId||controller.signal.aborted)return;
-   objectUrl=URL.createObjectURL(new Blob([data],{type:'image/png'}));
-   setImage({userId,path,url:objectUrl});
+   objectUrl=URL.createObjectURL(new Blob([data],{type:kind==='image'?'image/png':'audio/mp4'}));
+   setMedia({userId,path:mediaKey,url:objectUrl});
   }
   void load().catch(()=>{/* The file control remains available. */});
   return ()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
- },[path,userId]);
- if(image?.path!==path||image.userId!==userId)return null;
- return <figure className="dtm-imported-image"><img src={image.url} alt={title} decoding="async"/></figure>;
+ },[courseId,mediaKey,kind,path,stagedId,userId]);
+ if(media?.path!==mediaKey||media.userId!==userId)return null;
+ if(kind==='audio')return <audio controls preload="metadata" aria-label={title} src={media.url}/>;
+ return <figure className="dtm-imported-image"><img src={media.url} alt={title} decoding="async"/></figure>;
+}
+
+function PublishedSlideLink({url,title,t}:{url:string;title:string;t:DtmTranslate}){
+ const [open,setOpen]=useState(false);
+ return <>
+  <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>{' '}
+  <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>
+   {open?t('關閉投影片預覽','Close slide preview'):t('預覽投影片','Preview slides')}
+  </button>
+  {open&&<iframe src={url} title={title} referrerPolicy="no-referrer"
+   sandbox="allow-scripts allow-same-origin" allowFullScreen className="mt-2 aspect-video w-full"/>}
+ </>;
 }
 
 function ImportedLink({url,title,courseId,local=false,asset,t}:{url:string;title:string;courseId:string;local?:boolean;asset?:ImportedAsset;t:DtmTranslate}){
- if(asset)return <SavedMoodleFile asset={asset} title={title} url={url} t={t}/>;
+ if(asset)return <SavedMoodleFile courseId={courseId} asset={asset} title={title} url={url} t={t}/>;
  const u=new URL(url);
+ if(u.origin==='https://docs.google.com'&&!u.username&&!u.password&&
+  /^\/presentation\/d\/e\/2PACX-[A-Za-z0-9_-]+\/embed$/u.test(u.pathname)){
+  const published=new URL(u.pathname,u.origin);
+  published.searchParams.set('start','false');
+  return <PublishedSlideLink key={published.href} url={published.href} title={title} t={t}/>;
+ }
  if(local&&u.origin==='https://dtm.stu.edu.tw'&&!u.pathname.startsWith('/pluginfile.php/')&&!/sesskey|token|logout/.test(url)){
   return <Link to={'/dtm/course/import-'+courseId+'?source='+encodeURIComponent(key(url))}>{title}</Link>;
  }
- return <a href={url} target="_blank" rel="noopener noreferrer">{title}</a>;
+ return <a href={originalMaterialUrl(url)} target="_blank" rel="noopener noreferrer">{title}</a>;
 }
 function ImportedAssignment({page,courseId,userId,introduction,assets,t}:{page:ImportedPage;courseId:string;userId:string;introduction:string;assets:Map<string,ImportedAsset>;t:DtmTranslate}){
  const attachments=page.links.filter(link=>new URL(link.url).pathname.includes('/mod_assign/introattachment/'));
@@ -179,7 +226,7 @@ function ImportedAssignment({page,courseId,userId,introduction,assets,t}:{page:I
  </article>;
 }
 export function DtmImportedCourse({userId,courseId,view,t}:{userId:string;courseId:string;view?:string;t:DtmTranslate}){
- const {search}=useLocation(),source=new URLSearchParams(search).get('source');
+ const {search,hash}=useLocation(),source=new URLSearchParams(search).get('source');
  const [state,setState]=useState<{userId:string;courseId:string;data:ImportedLibrary}>(),[error,setError]=useState('');
  useEffect(()=>{const controller=new AbortController();void request(userId,'/api/affairs-data?scope=dtm-library&course_id='+encodeURIComponent(courseId),controller.signal).then(data=>{if(!controller.signal.aborted){setState({userId,courseId,data});setError('');}}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});return()=>controller.abort();},[userId,courseId]);
  const [fileState,setFileState]=useState<{userId:string;courseId:string;assets:ImportedAsset[]}>();
@@ -199,18 +246,39 @@ export function DtmImportedCourse({userId,courseId,view,t}:{userId:string;course
   }).catch(()=>{});
   return ()=>controller.abort();
  },[userId,courseId,source]);
+ const wanted=source|| (view==='grades'?'/grade/report/user/index.php?id='+courseId:'/course/view.php?id='+courseId);
+ const data=state?.userId===userId&&state.courseId===courseId?state.data:undefined;
+ const listedPage=data?.pages.find(page=>key(page.url)===wanted);
+ useEffect(()=>{
+  if(listedPage&&!source&&/^#module-\d{1,12}$/u.test(hash)){
+   document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'});
+  }
+ },[listedPage,source,hash]);
+ const needsExactRead=Boolean(data&&!listedPage&&source);
+ const [exact,setExact]=useState<{userId:string;courseId:string;source:string;page?:ImportedPage;failed?:boolean}>();
+ useEffect(()=>{
+  if(!needsExactRead||!source)return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({scope:'dtm-library',course_id:courseId,page_key:source});
+  void request(userId,'/api/affairs-data?'+params,controller.signal).then(result=>{
+   if(!controller.signal.aborted)setExact({userId,courseId,source,page:result.pages.find(page=>key(page.url)===source)});
+  }).catch(()=>{
+   if(!controller.signal.aborted)setExact({userId,courseId,source,failed:true});
+  });
+  return ()=>controller.abort();
+ },[needsExactRead,userId,courseId,source]);
+ const exactResult=exact?.userId===userId&&exact.courseId===courseId&&exact.source===source?exact:undefined;
  const images=imageState?.userId===userId&&imageState.courseId===courseId&&imageState.source===source?imageState.images:undefined;
  const assets=new Map(fileState?.userId===userId&&fileState.courseId===courseId?fileState.assets.map(asset=>[asset.source_url,asset]):[]);
- const data=state?.userId===userId&&state.courseId===courseId?state.data:undefined;
  if(error)return <p role="alert">{error}</p>;if(!data)return <p role="status">{t('載入課程內容中…','Loading course content…')}</p>;
- const wanted=source|| (view==='grades'?'/grade/report/user/index.php?id='+courseId:'/course/view.php?id='+courseId);
- const page=data.pages.find(p=>key(p.url)===wanted);
+ if(needsExactRead&&!exactResult)return <p role="status">{t('載入課程活動中…','Loading course activity…')}</p>;
+ const page=listedPage??exactResult?.page;
  if(!page){
   const outline=data.pages.find(p=>key(p.url)==='/course/view.php?id='+courseId);
   const activity=source?outline?.activities.find(a=>a.url&&key(a.url)===source):undefined;
   return <div className="space-y-3">
    {activity&&<h2>{activity.title}</h2>}
-   <p role="status">{t('此課程活動尚未匯入。','This activity’s content has not been imported.')}</p>
+   <p role="status">{exactResult?.failed?t('無法載入課程活動。','This activity could not be loaded.'):t('此課程活動尚未匯入。','This activity’s content has not been imported.')}</p>
    {activity?.url&&<p><a href={activity.url} target="_blank" rel="noreferrer">{t('在校方 Moodle 開啟','Open in university Moodle')}</a></p>}
    <p><Link to={'/dtm/course/import-'+courseId}>{t('返回課程','Back to course')}</Link></p>
   </div>;
@@ -229,7 +297,7 @@ export function DtmImportedCourse({userId,courseId,view,t}:{userId:string;course
      const asset=assets.get(image.url);
      const title=image.alt||t('題目圖片','Question image')+' '+String(index+1);
      return <li key={image.url}>
-      {asset&&/\.png$/i.test(asset.filename)&&<PrivateQuizImage asset={asset} title={title} userId={userId}/>}
+      {asset&&/\.png$/i.test(asset.filename)&&<PrivateQuizMedia kind="image" asset={asset} title={title} userId={userId} courseId={courseId}/>}
       <ImportedLink t={t} url={image.url} title={title} courseId={courseId} asset={asset}/>
      </li>;
     })}</ul>}
@@ -305,12 +373,17 @@ export function DtmImportedCourse({userId,courseId,view,t}:{userId:string;course
  if(assignmentPage)return <ImportedAssignment page={page} courseId={courseId} userId={userId} introduction={introduction} assets={assets} t={t}/>;
  return <div className="dtm-imported-content">
  {page.quizReview&&<p><Link to={reviewRoute+'&review=1'}>{t('查看已完成作答','Review completed attempt')}</Link></p>}
- {coursePage?<><h2>{t('本週大綱','Weekly outline')}</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink t={t} url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
+ {coursePage?<><h2>{t('本週大綱','Weekly outline')}</h2>{[...new Set([...page.activities.map(a=>a.section),'作業區','測驗區','教材區'])].filter(Boolean).map(section=><section className="dtm-course-section" key={section}><h3>{section}</h3><ul className="dtm-course-activities">{page.activities.filter(a=>a.section===section).map(a=><li className={'dtm-course-activity'+(!a.url?' dtm-source-unavailable':'')} key={a.id} id={a.id}><div className="dtm-activity-link"><img src={'/dtm-theme/'+(a.kind==='assign'?'assign':'url')+'.svg'} width="24" height="24" alt=""/>{a.url?<ImportedLink t={t} url={a.url} title={a.title} courseId={courseId} local/>:<span>{a.title}</span>}</div>{a.description&&<p className="dtm-activity-description">{a.description}</p>}{a.availability&&<p>{a.availability}</p>}</li>)}</ul></section>)}</>:
  <><h2>{heading}</h2>{page.tables.length?<>{introduction&&<div className="dtm-imported-text">{introduction}</div>}{page.tables.map((table,i)=><div className="dtm-literal-grade-scroll" key={i}><table className="dtm-literal-grade-table"><tbody>{table.map((row,ri)=><tr key={ri}>{row.map((cell,ci)=>ri===0&&table[0].length>2?<th key={ci}>{cell}</th>:<td key={ci} colSpan={row.length===2&&table[0].length===8&&ci===1?7:undefined}>{cell}</td>)}</tr>)}</tbody></table></div>)}</>:<div className="dtm-imported-text">{page.text}</div>}
  {images?.map((image,index)=><figure className="dtm-imported-image" key={index}>
   <img src={image.src} alt={image.alt}/>
  </figure>)}
- {overviewLinks.length>0&&<ul>{overviewLinks.map((l,i)=><li key={i}><ImportedLink t={t} url={l.url} title={l.title||l.url} courseId={courseId} asset={assets.get(l.url)} local={data.pages.some(candidate=>key(candidate.url)===key(l.url)&&new URL(l.url).origin===new URL(candidate.url).origin)}/></li>)}</ul>}</>}
+ {overviewLinks.length>0&&<ul>{overviewLinks.map((l,i)=>{
+  const asset=assets.get(l.url);
+  const quizAudio=asset&&wanted.startsWith('/mod/quiz/view.php?')&&
+   /^https:\/\/dtm[.]stu[.]edu[.]tw\/pluginfile[.]php\/\d+\/mod_quiz\/intro\/[^/?#]+[.]m4a$/iu.test(l.url)&&
+   /[.]m4a$/iu.test(asset.filename);
+  return <li key={i}>{quizAudio&&<PrivateQuizMedia kind="audio" asset={asset} title={l.title||asset.filename} userId={userId} courseId={courseId}/>}<ImportedLink t={t} url={l.url} title={l.title||l.url} courseId={courseId} asset={assets.get(l.url)} local={data.pages.some(candidate=>key(candidate.url)===key(l.url)&&new URL(l.url).origin===new URL(candidate.url).origin)}/></li>;})}</ul>}</>}
  </div>;
 }
 

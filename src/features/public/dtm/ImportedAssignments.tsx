@@ -18,15 +18,15 @@ export function ImportedAssignments({userId,courseId,t}:{userId:string;courseId?
    :!coverage||!pagination?<div role="alert">
     {t('目前無法載入作業。','Assignments could not be loaded.')} <Button size="sm" variant="outline" onClick={retry}>{t('重試','Retry')}</Button>
    </div>
-   :coverage.total===0?<p>{t('此範圍內沒有已儲存的作業連結。','There are no saved assignment links in this view.')}</p>
+   :coverage.total===0?<p>{t('此範圍內沒有已儲存的作業。','There are no saved assignments in this view.')}</p>
    :<section>
     <p aria-live="polite">{t('顯示','Showing')} {offset+1}–{offset+rows.length} / {coverage.total}</p>
     <div className="dtm-literal-grade-scroll" role="region" tabIndex={0} aria-label={title}>
      <table className="dtm-literal-grade-table">
       <thead><tr><th scope="col">{t('作業','Assignment')}</th>{!courseId&&<th scope="col">{t('課程','Course')}</th>}
        <th scope="col">{t('繳交狀態','Submission status')}</th><th scope="col">{t('截止日期','Due date')}</th></tr></thead>
-      <tbody>{rows.map(row=><tr key={row.courseId+':'+row.sourceUrl}>
-       <th scope="row">{row.url?<Link to={row.url}>{row.title}</Link>:<a href={row.sourceUrl} target="_blank" rel="noopener noreferrer">{row.title}</a>}</th>
+      <tbody>{rows.map((row,index)=><tr key={row.courseId+':'+(row.sourceUrl??offset+index)}>
+       <th scope="row">{row.url?<Link to={row.url}>{row.title}</Link>:row.sourceUrl?<a href={row.sourceUrl} target="_blank" rel="noopener noreferrer">{row.title}</a>:row.outlineUrl?<Link to={row.outlineUrl}>{row.title}</Link>:row.title}{row.availability&&<div>{row.availability}</div>}</th>
        {!courseId&&<td><Link to={'/dtm/course/import-'+row.courseId+'/assignments'}>{row.courseTitle}</Link><div>{termLabel(row.term,t)}</div></td>}
        <td>{statuses[row.status]}</td><td>{row.dueText??t('未記錄','Unrecorded')}</td>
       </tr>)}</tbody>

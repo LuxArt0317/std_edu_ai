@@ -5,7 +5,7 @@ import {publicWirelessSetup} from './publicWirelessFollowUp.js';
 import {publicPaymentAnswer} from './publicPaymentAnswer.js';
 import {applicationApiOperations,describeApplicationApi,invokeApplicationApi,redactApiToolValue} from './applicationApiTools.js';
 import {readLibrary} from './local-dtm/store.js';
-import {loadOwnAcademicGrades,loadOwnAffairsCharges,loadOwnGraduationReviewAnswer,loadOwnReleasedAssessments} from './affairsWorkspace.js';
+import {loadOwnAcademicGrades,loadOwnAffairsCharges,loadOwnMoodleCalendar,loadOwnGraduationReviewAnswer,loadOwnReleasedAssessments} from './affairsWorkspace.js';
 import {hasDemoWording} from './assistantStudentPresentation.js';
 import {hostedByteLength,hostedHistory,hostedImageFieldLength,hostedInputBytes} from '../src/services/hostedChatLimits.js';
 import {withVerifiedChatAccount} from './assistantChatAccess.js';
@@ -36,7 +36,29 @@ function studentToolData(value){
   return Object.fromEntries(removedRows?fields.filter(([key])=>!/count|total|summary|coverage/i.test(key)):fields);
 }
 
+const moodleReads = {
+  find_my_moodle_materials: {view:'materials', label:'Moodle materials',
+    description:'Find saved materials by title, section or attachment filename, with direct activity links.',
+    selectors:['course_id','term','q','offset']},
+  list_my_moodle_activities: {view:'activities', label:'Moodle activities',
+    description:'Find owned Moodle activities, including forums, resources, workshops and assignments. Availability does not establish completion.',
+    selectors:['course_id','term','kind','q','offset']},
+  get_my_moodle_assignments: {view:'assignments', label:'Moodle assignments',
+    description:'Read captured Moodle submission status and due dates. Unknown status is not evidence of unfinished work. Use period=earlier for earlier terms, or YYYY-MM for a month.',
+    selectors:['course_id','term','period','q','offset']},
+  get_my_moodle_quizzes: {view:'quizzes', label:'Moodle quizzes',
+    description:'Read captured Moodle quiz schedules, attempt status and released scores. Use period=YYYY-MM for a month.',
+    selectors:['course_id','term','period','q','offset']},
+  find_my_moodle_files: {view:'assets', label:'Saved Moodle files',
+    description:'Find saved files by filename within an owned course. Use a page_key returned by a Moodle activity lookup for an exact activity link.',
+    selectors:['course_id','page_key','q'], required:['course_id']},
+};
+
 const studentReads={
+  get_my_moodle_personal_calendar:{
+    description:'Read personal events overlapping the next 30 days on the signed-in Moodle calendar, in Taipei time. This does not include course deadlines or university events.',
+    read:loadOwnMoodleCalendar,
+  },
   get_my_latest_released_scores:{
     description:'Read the newest released assessment scores with release dates. This is separate from transcript grades and Moodle course totals.',
     read:async(account,deadline)=>{
@@ -93,6 +115,13 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
     type:'function',name,description:tool.description,
     parameters:{type:'object',properties:{},required:[],additionalProperties:false},
   });
+  const moodleOperation=operations.find(operation=>operation.id==='affairs-data.get');
+  if(moodleOperation)for(const [name,tool] of Object.entries(moodleReads))definitions.push({
+    type:'function',name,description:tool.description,
+    parameters:{type:'object',properties:Object.fromEntries(tool.selectors.map(selector=>[
+      selector,{type:'string'},
+    ])),required:tool.required??[],additionalProperties:false},
+  });
   const scholarshipPolicy=account&&isPublicScholarshipPolicyQuestion(question)
     ?publicProspectusContext(question):null;
   const maySearchPublic=Boolean(account)&&!scholarshipPolicy&&!requiresCampusWorkflow({question,images});
@@ -142,6 +171,21 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
         report('hosted-'+action.name,action.name.replaceAll('_',' '),'Campus lookup completed.','complete');
         return {...identity,success:true,output:JSON.stringify({data,truncated})};
       }
+      if(moodleOperation&&Object.hasOwn(moodleReads,action.name)){
+        const tool=moodleReads[action.name];
+        const args=action.arguments??{};
+        if(typeof args!=='object'||Array.isArray(args)||
+          Object.entries(args).some(([key,value])=>!tool.selectors.includes(key)||typeof value!=='string')||
+          tool.required?.some(key=>!Object.hasOwn(args,key)))throw Error('Unexpected selectors');
+        const result=await invokeApplicationApi(account,{
+          operationId:moodleOperation.id,query:{...args,scope:'dtm-library',view:tool.view},
+        },{deadline});
+        report('hosted-'+action.name,tool.label,
+          result.ok?'Campus lookup completed.':'This source could not be checked.',result.ok?'complete':'unavailable');
+        return {...identity,success:true,output:JSON.stringify({
+          status:result.status,truncated:result.truncated,data:studentToolData(result.data),
+        })};
+      }
       const operation=operationsByName.get(action.name);
       if(!operation||typeof action.arguments?.query_json!=='string'||action.arguments.query_json.length>12000)
         throw Error('Lookup unavailable');
@@ -154,7 +198,7 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
         status:result.status,truncated:result.truncated,data:studentToolData(result.data),
       })};
     }catch{
-      if(Object.hasOwn(studentReads,action.name)||operationsByName.has(action.name)||action.name==='search_official_campus_sources')
+      if(Object.hasOwn(studentReads,action.name)||Object.hasOwn(moodleReads,action.name)||operationsByName.has(action.name)||action.name==='search_official_campus_sources')
         report('hosted-'+action.name,action.name.replaceAll('_',' '),'This source could not be checked.','unavailable');
       return {...identity,success:false,error:'This campus lookup could not run with the supplied inputs.'};
     }

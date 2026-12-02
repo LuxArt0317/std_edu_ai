@@ -4,8 +4,12 @@ import { readLibrary } from '../../server/local-dtm/store.js';
 
 test('Moodle calendar projects explicit Taipei dates and preserves the unfiltered assignment view', async t => {
   const prior = process.env.MOODLE_LIBRARY_BACKEND;
+  const priorEnvironment = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = 'production';
   process.env.MOODLE_LIBRARY_BACKEND = 'postgres';
   t.after(() => {
+    if (priorEnvironment === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = priorEnvironment;
     if (prior === undefined) delete process.env.MOODLE_LIBRARY_BACKEND;
     else process.env.MOODLE_LIBRARY_BACKEND = prior;
   });
@@ -21,6 +25,8 @@ test('Moodle calendar projects explicit Taipei dates and preserves the unfiltere
     assessment('assign', 2, [['Due date', 'Monday, 30 November 2026, 10:30 PM']]),
     assessment('assign', 3, [['Due date', '2026年 12月 34日(Mon) 12:00']]),
     assessment('assign', 4, []),
+    {courseId: '1', title: 'Visible unlinked assignment', availability: '至2026年12月1日,13:00',
+      sourceKey: null, capturedAt: null, payload: null},
   ];
   const quizzes = [
     assessment('quiz', 5, [['Opens', 'Monday, 30 November 2026, 11:59 PM'], ['Closes', '2026年 12月 1日(Tue) 0:05']]),
@@ -37,7 +43,13 @@ test('Moodle calendar projects explicit Taipei dates and preserves the unfiltere
   assert.equal(december.assignmentPage?.limit, 100);
   const all = await readLibrary(account, {view: 'assignments'});
   assert.equal(all.assignmentPage?.limit, 25);
-  assert.deepEqual(all.assignments?.map(row => row.dueTaipei), ['2026-12-01T00:00', '2026-11-30T22:30', null, null]);
+  assert.deepEqual(all.assignments?.map(row => row.dueTaipei), ['2026-12-01T00:00', '2026-11-30T22:30', null, null, null]);
+  const unlinked = all.assignments?.find(row => row.title === 'Visible unlinked assignment');
+  assert.ok(unlinked);
+  assert.equal(unlinked.status, 'unknown');
+  assert.equal(unlinked.availability, '至2026年12月1日,13:00');
+  assert.equal(unlinked.url, null);
+  assert.equal(unlinked.sourceUrl, null);
   const quiz = await readLibrary(account, {view: 'quizzes', period: '2026-12'});
   assert.deepEqual(quiz.quizzes?.map(row => [row.opensTaipei, row.closesTaipei]), [
     ['2026-11-30T23:59', '2026-12-01T00:05'], ['2026-12-02T08:00', '2026-12-04T22:00'],

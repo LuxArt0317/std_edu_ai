@@ -12,6 +12,8 @@ import {chargePaymentHistoryPath, chargePaymentOperationStoragePrefix} from '../
 import {chargePaymentHistorySelection,chargePaymentHistoryUrl} from './chargePaymentHistoryRoute';
 import { catalogDetailRoute } from '../../../../server/catalogDetailIntent.js';
 
+import { learningLoginReturn } from '../../../../server/learningEntryContract.js';
+
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 export const affairsStorageKey = 'stu-school-affairs-auth';
@@ -19,6 +21,8 @@ export const affairsCallbackPath = '/school-affairs/auth/callback';
 const returnKey = 'stu-school-affairs-return';
 export function safeSchoolReturnPath(value:string|null,fallback='/school-affairs') {
   if(value==='/campus-assistant')return value;
+  if(value?.startsWith('/dtm/courses?')||/^\/dtm\/course\/import-\d{1,12}\?/u.test(value??''))return learningLoginReturn('dtm',value);
+  if(value==='/dtm/course/index.php'||value==='/dtm/course/search.php')return '/dtm/courses';
   const selectedOffering=catalogDetailRoute(value);
   if(selectedOffering)return selectedOffering.path;
   if(value?.startsWith('/elearning/')){

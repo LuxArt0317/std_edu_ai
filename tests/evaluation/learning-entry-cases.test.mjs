@@ -74,6 +74,19 @@ test('the protected endpoint does not reinterpret a non-Google session as a sign
   assert.equal(auth.mock.callCount(),1);
 });
 
+test('Moodle sign-in preserves owned-resource selectors and rejects foreign destinations',()=>{
+  const course='/dtm/course/import-42';
+  const returnTo=next=>learningLoginReturnFromQuery('dtm','?'+new URLSearchParams({next}));
+  const activity=source=>course+'?'+new URLSearchParams({source,review:'1'});
+  const review=activity('/mod/quiz/view.php?id=2');
+  assert.equal(returnTo('/dtm/course/view.php?id=42'),course);
+  assert.equal(returnTo(review),review);
+  assert.equal(returnTo(activity('https://example.invalid/mod/quiz/view.php?id=2')),course);
+  assert.equal(returnTo(activity('/course/view.php?id=7')),course);
+  assert.equal(returnTo(review+'&source='+encodeURIComponent('/mod/quiz/view.php?id=3')),course);
+  assert.equal(returnTo('/dtm/course/search.php?search=Data%20Science'),'/dtm/courses?search=Data+Science');
+});
+
 test('route scope rejects private, unrelated, foreign and unsafe selectors and preserves deployed local targets',()=>{
   for(const route of ['/nexus/login','/school-affairs/login','/elearning/search','/dtm/grades','/school-sites/other.invalid/login/index.php',
     '//stu.best/elearning/login','https://offsite.invalid/elearning/login','/dtm/login#code-secret','/dtm/LOGIN']){

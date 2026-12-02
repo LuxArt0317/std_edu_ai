@@ -73,6 +73,16 @@ export async function invokeApplicationApi(account,input,{deadline=Date.now()+15
  try{await Promise.race([Promise.resolve().then(()=>handler(request,response)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new ApplicationApiToolError('API response time limit reached; action outcome may be unknown. Check records before retrying.',504)),Math.max(1,deadline-Date.now()));})]);}
  finally{clearTimeout(timer);}
  if(!finished)fail('The API returned no response.',502);
+ // The browser needs storage locators; the model needs only the file listing and its course.
+ if(status===200&&operation.path==='/api/affairs-data'&&call.query.scope==='dtm-library'&&
+    call.query.view==='assets'&&/^\d{1,12}$/u.test(call.query.course_id)&&Array.isArray(payload?.assets)){
+  const courseUrl='/dtm/course/import-'+call.query.course_id;
+  const activityUrl=payload.activityUrl;
+  const safeActivityUrl=typeof call.query.page_key==='string'&&
+    activityUrl===courseUrl+'?source='+encodeURIComponent(call.query.page_key) ? activityUrl : undefined;
+  payload={assets:payload.assets.map(({filename,byte_size})=>({filename,byte_size,courseUrl,
+    ...(safeActivityUrl?{activityUrl:safeActivityUrl}:{})}))};
+ }
  const bounded=redactApiToolValue(binary?{binaryOmitted:true,message:'Open the native page to view or download this private file.'}:academicSourceRecords(payload),account);
  return {operationId:operation.id,path:operation.path,method:operation.method,status,ok:status>=200&&status<300,...bounded};
 }

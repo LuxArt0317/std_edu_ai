@@ -75,3 +75,26 @@ test('production review and receipt signatures reject tampering and caller reass
   assert.throws(()=>verifiedApiReceipt('foreign','review',signed));assert.throws(()=>verifiedApiReceipt(caller.user.id,'review',{...signed,summary:'Forged'}));
  }finally{if(prior===undefined)delete process.env.ASSISTANT_API_SIGNING_SECRET;else process.env.ASSISTANT_API_SIGNING_SECRET=prior;}
 });
+
+test('Moodle file lookup gives the assistant an exact activity link without storage locators', async () => {
+ const result = await invokeApplicationApi(caller, {
+  operationId: 'affairs-data.get',
+  query: {scope: 'dtm-library', view: 'assets', course_id: '81787', page_key: '/mod/url/view.php?id=644487'},
+ }, {
+  loadHandler: async () => async (req: any, res: any) => {
+   assert.equal(req.headers.authorization, 'Bearer ' + caller.token);
+   assert.equal(req.query.course_id, '81787');
+   res.status(200).json({activityUrl: '/dtm/course/import-81787?source=%2Fmod%2Furl%2Fview.php%3Fid%3D644487', assets: [{
+    filename: 'Textbook.pdf', byte_size: 22795257,
+    source_url: 'https://publisher.example/Textbook.pdf',
+    storage_path: 'private/object',
+    local_asset_id: 'local-content-hash',
+   }]});
+  },
+ });
+ assert.equal(result.status, 200);
+ assert.deepEqual(result.data, {assets: [{
+  filename: 'Textbook.pdf', byte_size: 22795257, courseUrl: '/dtm/course/import-81787',
+  activityUrl: '/dtm/course/import-81787?source=%2Fmod%2Furl%2Fview.php%3Fid%3D644487',
+ }]});
+});

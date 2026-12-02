@@ -1,7 +1,7 @@
 // Keep each private storage request below the bucket's per-object limit.
 export const moodleSingleObjectLimit = 25_000_000;
 const partSize = 10_000_000;
-export const moodleAssetLimit = 100_000_000;
+export const moodleAssetLimit = 150_000_000;
 
 export function moodleAssetParts(storagePath, byteSize) {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{64}$/u.test(storagePath) ||

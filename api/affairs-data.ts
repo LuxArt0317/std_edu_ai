@@ -1,7 +1,7 @@
-import {readLibrary} from '../server/local-dtm/store.js';
+import {readLibrary,readLocalAsset} from '../server/local-dtm/store.js';
 import {loadOwnReleasedAssessments,loadOwnAcademicGrades} from '../server/affairsWorkspace.js';
 import assistantApiToolsHandler from '../server/assistantApiToolsHttp.js';
-export const assistantApi = {"description":"Private School Affairs and owned Moodle records. For scope=dtm-library, view=courses lists subjects with q and term filters. courseUrl opens subject, url opens grades, gradeReportAvailable distinguishes missing reports. view=grades gives literal totals; add course_id for grade tables. view=activities with course_id lists ordered materials, forums, assignments and quizzes; detailAvailable marks captured detail. view=materials lists teaching resources. Follow activityPage.nextOffset with offset (50/page). course_id reads course pages; page_key reads an exact returned source; q searches page text. view=assignments gives captured submission status, due text, links and coverage. Filter by course_id/term, or period=earlier for terms before the newest import; use assignmentPage.nextOffset. view=quizzes gives captured Moodle quiz details. Missing captures do not establish no grades or submission. Hosted import may be disabled. School Affairs: academic-grades with view=transcript|warning|ranking|english (only scope/view accepted); current/gpa/transfer/cycle may be unavailable. released-assessments reads quiz items, not course final grades. Native Moodle: dtm-grade-report-overview lists owned course IDs; dtm-grade-report requires course_id. Other scopes cover courses, fees, attendance, assignments, housing, leave, aid, clubs and authorized manager views. Use precise scopes and selectors; no full-account read for narrow requests.","methods":["GET"],"readMethods":["GET"]};
+export const assistantApi = {"description":"Private School Affairs and owned Moodle records. For scope=dtm-library, view=courses lists subjects with q and term filters. courseUrl opens subject, url opens grades, gradeReportAvailable distinguishes missing reports. view=grades gives literal totals; add course_id for grade tables. view=activities with course_id lists ordered materials, forums, assignments and quizzes; detailAvailable marks captured detail. view=materials lists teaching resources. view=assets with course_id lists files; filter filenames with q; add page_key for activity links. Follow activityPage.nextOffset with offset (50/page). course_id reads course pages; page_key reads an exact returned source; q searches page text. view=assignments gives status, deadlines and coverage. For assignments and quizzes, outlineUrl opens the saved listing only; status may be unknown. Filter by course_id/term, or period=earlier for terms before the newest import; use assignmentPage.nextOffset. view=quizzes gives captured Moodle quiz details. Missing captures do not establish no grades or submission. Hosted import may be disabled. School Affairs: academic-grades with view=transcript|warning|ranking|english (only scope/view accepted); current/gpa/transfer/cycle may be unavailable. released-assessments reads quiz items, not course final grades. Native Moodle: dtm-grade-report-overview lists owned course IDs; dtm-grade-report requires course_id. Other scopes include fees, attendance, leave, aid, clubs and manager views.","methods":["GET"],"readMethods":["GET"]};
 import {serveEvaluationLab} from "../server/evaluationLabHosted.js";
 import {learningSupportScope,parseLearningSupportQuery,readLearningSupport} from '../server/learningSupport.js';
 import { readClubStudent } from '../server/clubStudent.js';
@@ -154,6 +154,15 @@ export default async function handler(request:Request,response:Response) {
       return;
     }
     const scope=request.query?.scope;
+    if(scope==='dtm-local-file'){
+      const bytes=await readLocalAsset(account,request.query??{});
+      if(!bytes){response.status(404).json({error:'Moodle file unavailable.'});return;}
+      if(!response.end)throw Error('Binary responses are unavailable.');
+      response.setHeader('Content-Type','application/octet-stream');
+      response.setHeader('Content-Disposition','attachment');
+      response.status(200).end!(Buffer.from(bytes));
+      return;
+    }
     if(scope==='dtm-library'){response.status(200).json(await readLibrary(account,request.query));return;}
     if(scope==='released-assessments'){
       if(Object.keys(request.query??{}).some(key=>key!=='scope')){response.status(400).json({error:'Released assessment records do not accept account filters.'});return;}

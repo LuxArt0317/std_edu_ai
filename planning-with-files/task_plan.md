@@ -1764,3 +1764,18 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify the saved course and personal calendar records support export.
 - [x] Add day and month downloads and verify iCalendar parsing, dates, text, and UID stability.
 - [ ] Verify release and authenticated browser download.
+
+## [Issue #138] Browse saved Moodle courses
+
+- [x] Verify the owner-only course projection and cross-account read.
+- [x] Add the catalog, semester filters, search, and login-return routing.
+- [ ] Verify live deployment and authenticated browser navigation.
+
+## [Issue #138] Local Moodle completion and hosted tool coverage
+
+- [x] Account for all 398 observed URL activity destinations. The 47 courses in the signed-in inventory have saved outlines and grade reports.
+- [ ] Recover or obtain authorized replacements for 228 unresolved file destinations. Current breakdown is 107 Drive files, 17 Docs, 11 published Slides and 93 Moodle forum attachments.
+- [ ] Verify detail workflow access for activities with no source link, including 9 assignments and 4 quizzes. Their saved outline entries are available locally.
+- [ ] Verify every known Moodle workflow against its source and exercise the student-facing implementation locally.
+- [ ] Register and verify an owner-scoped hosted-agent tool for every new API or database capability. Preserve agent routing and orchestration unless a tool requires a change.
+- [ ] Verify the integrated local result before publishing any remaining changes.
