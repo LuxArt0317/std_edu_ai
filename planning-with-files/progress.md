@@ -746,3 +746,6 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #219: Added the shared personal payment-history tool and curated published tuition figures. The tool reuses the existing ledger and rejects caller overrides. 21 focused tests and packaging passed. No database updates or deployment.
 
 - #220: Raised the Hosted budget to 300 seconds, preserving a final response window and completed tool evidence. The stalled-stream test passed, and the live Terra medium tuition replay completed in 168.6 seconds. It opened Q01 and Q52, reported both published rates and did not verify the missing IPIAC waiver facts. No deployment.
+
+
+- 2026-12-02 [#94] Checked Moodle navigation and added a read-only Hosted timetable tool. Syntax and fixture checks passed. Actual timetable retrieval remains pending authenticated source access.

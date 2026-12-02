@@ -6,7 +6,7 @@ import {publicWirelessSetup} from './publicWirelessFollowUp.js';
 import {publicPaymentAnswer} from './publicPaymentAnswer.js';
 import {applicationApiOperations,describeApplicationApi,invokeApplicationApi,redactApiToolValue} from './applicationApiTools.js';
 import {readLibrary} from './local-dtm/store.js';
-import {loadOwnAcademicGrades,loadOwnAffairsCharges,loadOwnMoodleCalendar,loadOwnGraduationReviewAnswer,loadOwnReleasedAssessments} from './affairsWorkspace.js';
+import {loadOwnAcademicGrades,loadOwnAffairsCharges,loadOwnClassSchedule,loadOwnMoodleCalendar,loadOwnGraduationReviewAnswer,loadOwnReleasedAssessments} from './affairsWorkspace.js';
 import {hasDemoWording} from './assistantStudentPresentation.js';
 import {hostedByteLength,hostedHistory,hostedImageFieldLength,hostedInputBytes} from '../src/services/hostedChatLimits.js';
 import {withVerifiedChatAccount} from './assistantChatAccess.js';
@@ -102,6 +102,10 @@ const moodleReads = {
 };
 
 const studentReads={
+  get_my_class_schedule:{
+    description:'Read verified saved class days, start and end times, classrooms and semester dates for the signed-in student. Weekday 1 is Monday and 7 is Sunday, in Asia/Taipei. Use for class timetable, upcoming classes and rooms. An empty result means no verified schedule was available from this source. Moodle activity dates, deadlines and personal calendar events cannot establish a regular class timetable.',
+    read:(account,deadline)=>loadOwnClassSchedule(account,{deadline}),
+  },
   get_my_moodle_personal_calendar:{
     description:'Read personal events overlapping the next 30 days on the signed-in Moodle calendar, in Taipei time. This does not include course deadlines or university events.',
     read:loadOwnMoodleCalendar,

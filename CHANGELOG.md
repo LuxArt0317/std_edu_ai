@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add a signed-in Hosted assistant tool for verified School Affairs timetable records (#94).
+
 - Reserve time for the Hosted assistant to answer using completed lookups when research times out (#220).
 
 - Expose saved payment history through the shared API tool catalog and add published tuition context to guidance (#219).

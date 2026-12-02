@@ -298,6 +298,39 @@ export async function loadOwnAcademicGrades(account,view,{deadline=Date.now()+12
   return {checkedAt:new Date().toISOString(),profile:{userId},academicGrades,academicGradesOnly:true,academicGradesView:view};
 }
 
+export async function loadOwnClassSchedule(account,{deadline=Date.now()+12000}={}){
+  const userId=account?.user?.id;
+  if(!chargeUuid.test(userId??'')||account.url!=='https://xiftudmvxphxcjtmfmib.supabase.co'||!account.token||!account.key)
+    throw new AffairsWorkspaceError('Verified School Affairs access is required.',403);
+
+  const scoped={...account,requestDeadline:Math.min(deadline,account.requestDeadline??Infinity,Date.now()+12000)};
+  const rows=await request(scoped,'affairs_enrollments',{query:{
+    select:'status,student:affairs_students!inner(user_id),section:affairs_sections!inner(weekday,starts_at,ends_at,room,course:affairs_courses!inner(code,title),term:affairs_terms!inner(label,starts_on,ends_on))',
+    'student.user_id':'eq.'+userId,
+    source_mode:'eq.verified',
+    'section.source_mode':'eq.verified',
+    'section.course.source_mode':'eq.verified',
+    'section.term.source_mode':'eq.verified',
+    status:'in.(enrolled,completed)',
+    order:'id.asc',
+    limit:101,
+  }});
+  if(!Array.isArray(rows)||rows.some(row=>row.student?.user_id!==userId||!row.section?.course||!row.section?.term))
+    throw new AffairsWorkspaceError('Class schedule ownership or source could not be verified.');
+
+  return {
+    source:'Saved School Affairs enrollment and section records',
+    timezone:'Asia/Taipei',
+    url:'/school-affairs/services/11-2',
+    complete:rows.length<=100,
+    meetings:rows.slice(0,100).map(({status,section})=>({
+      status,courseCode:section.course.code,courseTitle:section.course.title,term:section.term.label,
+      termStartsOn:section.term.starts_on,termEndsOn:section.term.ends_on,
+      weekday:section.weekday,startsAt:section.starts_at,endsAt:section.ends_at,room:section.room,
+    })),
+  };
+}
+
 export async function loadOwnCourseSelection(account,scope,{deadline=Date.now()+12000}={}){
   const userId=account?.user?.id;
   if(!chargeUuid.test(userId??'')||account.url!=='https://xiftudmvxphxcjtmfmib.supabase.co'

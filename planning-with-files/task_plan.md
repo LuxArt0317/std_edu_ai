@@ -1798,3 +1798,8 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Set the total Hosted budget and reserve a final answer window.
 - [x] Preserve completed read evidence and verify cutoff recovery.
 - [x] Confirm live Terra medium tuition behavior.
+
+## Hosted class timetable [Issue #94]
+
+- [x] Add the verified, account-scoped schedule reader and Hosted tool.
+- [ ] Verify a signed-in STU timetable source and import actual meeting records.

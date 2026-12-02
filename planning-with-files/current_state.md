@@ -839,3 +839,7 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #219: Added the shared personal payment-history tool and curated published tuition figures. The tool reuses the existing ledger and rejects caller overrides. 21 focused tests and packaging passed. No database updates or deployment.
 
 - #220: Raised the Hosted budget to 300 seconds, preserving a final response window and completed tool evidence. The stalled-stream test passed, and the live Terra medium tuition replay completed in 168.6 seconds. It opened Q01 and Q52, reported both published rates and did not verify the missing IPIAC waiver facts. No deployment.
+
+## 2 December 2026 update [Issue #94]
+
+The Hosted timetable tool is local and passed fixture checks. The STU Moodle dashboard redirected to sign-in, so an actual timetable import has not been verified.
