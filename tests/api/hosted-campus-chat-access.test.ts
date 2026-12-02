@@ -248,3 +248,17 @@ test('Hosted guidance indexes every canonical FAQ question without answer prose'
     if (!['Q11', 'Q12'].includes(number)) assert.deepEqual(entry?.facts, []);
   }
 });
+
+test('Guidance hybrid search finds a meaning match without shared keywords and falls back on outage', async () => {
+  const {searchCampusGuidance} = await import('../../server/campusGuidance.js');
+  const {default: index} = await import('../../server/campusGuidance.embeddings.json', {with: {type: 'json'}});
+  const results = await searchCampusGuidance('temporarily step away', {
+    embed: async () => [index.entries['leave-of-absence'].vector],
+  });
+  assert.equal(results[0]?.id, 'leave-of-absence');
+  assert.deepEqual(Object.keys(results[0]).sort(), ['id', 'question', 'summary']);
+  const fallback = await searchCampusGuidance('file leave', {
+    embed: async () => { throw Error('provider unavailable'); },
+  });
+  assert.equal(fallback[0]?.id, 'student-leave');
+});

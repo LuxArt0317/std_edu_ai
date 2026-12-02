@@ -174,7 +174,7 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
         const tool=guidanceTools[action.name];
         const args=action.arguments??{};
         if(Object.keys(args).length!==1||!Object.hasOwn(args,tool.input))throw Error('Unexpected guidance arguments');
-        const result=tool.read(args[tool.input]);
+        const result=await tool.read(args[tool.input],{deadline});
         report('hosted-'+action.name,tool.label,result===null?'Entry unavailable.':'Campus guidance lookup completed.',
           result===null?'unavailable':'complete');
         return {...identity,success:true,output:JSON.stringify({data:result})};

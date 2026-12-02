@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto';
+import {embedDiscoveryTexts,discoveryEmbeddingModel} from './discoveryEmbeddings.js';
+import guidanceVectors from './campusGuidance.embeddings.json' with {type:'json'};
 import {faqGuidance} from './campusGuidanceFaq.js';
 
 const entries = [
@@ -43,20 +46,49 @@ const normalize = value => value.normalize('NFKC').toLowerCase();
 const englishWords = value => value.match(/[a-z0-9]+/gu) ?? [];
 const commonWords = new Set('a an and are at be can do for from get how i in is it me my of on or that the there to what when where which who will with you'.split(' '));
 
-export function searchCampusGuidance(query) {
+const indexText = ({question, summary, terms = ''}) => [question, summary, terms].join(' ');
+const digest = value => createHash('sha256').update(value).digest('hex');
+
+export function campusGuidanceIndex() {
+  return entries.map(entry => ({id: entry.id, text: indexText(entry), digest: digest(indexText(entry))}));
+}
+
+const indexedVectors = new Map(campusGuidanceIndex().flatMap(({id,digest}) => {
+  const entry = guidanceVectors.entries?.[id];
+  return guidanceVectors.model === discoveryEmbeddingModel && entry?.digest === digest ? [[id,entry.vector]] : [];
+}));
+
+export async function searchCampusGuidance(query, {deadline = Date.now()+5000, embed = embedDiscoveryTexts} = {}) {
   if (typeof query !== 'string' || !query.trim() || query.length > 300) throw Error('Invalid guidance query');
   const normalized = normalize(query);
   const words = new Set(englishWords(normalized).filter(word=>!commonWords.has(word)));
-  return entries.map(({id, question, summary, terms = ''}) => {
-    const english = new Set(englishWords(normalize(question+' '+summary+' '+terms)));
-    const chinese = (question+' '+summary+' '+terms).match(/\p{Script=Han}+/gu) ?? [];
+  const lexical = entries.map(entry => {
+    const text = indexText(entry);
+    const english = new Set(englishWords(normalize(text)));
+    const chinese = text.match(/\p{Script=Han}+/gu) ?? [];
     const score = [...words].filter(word => english.has(word)).length +
       chinese.filter(term => normalized.includes(term)).length;
-    return {id, question, summary, score};
-  }).filter(entry => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map(({id, question, summary}) => ({id, question, summary}));
+    return {entry, score};
+  }).filter(item => item.score > 0).sort((a,b)=>b.score-a.score).slice(0,8);
+  let semantic = [];
+  if (indexedVectors.size && deadline > Date.now()) {
+    try {
+      const [vector] = await embed([query], {deadline:Math.min(deadline,Date.now()+5000)});
+      semantic = entries.flatMap(entry => {
+        const stored = indexedVectors.get(entry.id);
+        return stored?.length === vector?.length
+          ? [{entry, score:vector.reduce((sum,value,index)=>sum+value*stored[index],0)}] : [];
+      }).filter(item=>item.score>=0.28).sort((a,b)=>b.score-a.score).slice(0,8);
+    } catch {
+      // Exact matches remain available if the embedding request fails.
+    }
+  }
+  const fused = new Map();
+  for (const ranking of [lexical,semantic]) ranking.forEach(({entry},index)=>{
+    fused.set(entry,(fused.get(entry)??0)+1/(4+index));
+  });
+  return [...fused].sort((a,b)=>b[1]-a[1]).slice(0,3)
+    .map(([{id,question,summary}])=>({id,question,summary}));
 }
 
 export function readCampusGuidance(id) {

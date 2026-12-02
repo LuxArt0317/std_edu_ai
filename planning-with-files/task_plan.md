@@ -1785,3 +1785,5 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Register a two-stage guidance search and read for the default Hosted workflow.
 - [x] Verify candidate-only responses, the chosen entry read, and API packaging.
 - [x] Index all 53 FAQ questions with summaries and source links.
+
+- [x] Combine keyword and semantic ranking over the guidance question metadata.

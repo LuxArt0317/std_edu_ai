@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Combine keyword and semantic retrieval for Hosted campus guidance (#218).
+
 - Index all 53 campus FAQ questions in the Hosted guidance tool (#218).
 
 - Add opt-in campus guidance search and entry reads to the Hosted OpenAI tool catalog (#218).

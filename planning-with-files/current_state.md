@@ -833,3 +833,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #218: Added Hosted-only search/read guidance tools. Seven focused tests and packaging passed. A live local Hosted run with a synthetic account searched guidance, used its existing public research tool, read guidance, and returned the Student Leave and Leave History links. A first run with a 26-second test timeout did not finish. No production deployment.
 
 - #218: Indexed all 53 FAQ questions for Hosted guidance. Search returns IDs, questions and summaries. Reads provide source links, with curated facts retained for the leave pilot. Eight focused tests and API packaging passed. No deployment.
+
+- #218: Added hybrid retrieval with 54 precomputed question metadata embeddings, keyword ranking, rank fusion and a lexical fallback. Nine focused tests and API packaging passed. Live embedding queries returned the expected leave entries. No deployment.
