@@ -755,3 +755,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #94: Checked all nine visible year/semester combinations at the withdrawal phase (summer at Summer I), saved the captures privately and checked year, term and owner isolation. All 11 Hosted API tests passed.
 
 - #94: Checked all 36 official combinations and verified local readback with phase filtering. Nine grids contained courses. The local database holds 93 scheduled period entries across phase snapshots and 12 unscheduled course entries.
+
+- #169: Shared concise, evidence-based voice across Hosted replies and timeout summaries. Verified the local Hosted API suite.

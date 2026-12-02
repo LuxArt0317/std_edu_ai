@@ -1809,3 +1809,5 @@ All53question quality goal remains open; this release does not claim full privat
 - [ ] Apply the timetable migration and publish private captures to the production project.
 
 - [x] Copy all available timetable phases into private local storage and add the phase selector.
+
+- [x] #169: Make Hosted answers and partial summaries more direct while keeping recommendations grounded.
