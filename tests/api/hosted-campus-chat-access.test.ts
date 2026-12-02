@@ -43,6 +43,7 @@ test('only a verified School Affairs session can start Hosted Agents with recent
     calls++;
     const payload=JSON.parse(String(init?.body));
     assert.equal(payload.agent.model,'gpt-6.1-terra');
+    assert.equal(payload.agent.reasoning.effort,'medium');
     const providerText=typeof payload.input==='string'?payload.input:payload.input[0].content[0].text;
     assert.deepEqual(JSON.parse(providerText),{question,conversation:[{role:'user',content:'Earlier question'}],currentPage:'/dtm'});
     if(calls===3){
@@ -63,6 +64,7 @@ test('only a verified School Affairs session can start Hosted Agents with recent
   const accepted=await invoke(affairsAssistant,{},'Bearer '+fixtureToken);
   assert.equal(accepted.status,200);
   assert.equal(accepted.headers.get('x-stu-assistant-model'),'gpt-6.1-terra');
+  assert.equal(accepted.headers.get('x-stu-assistant-thinking'),'medium');
   assert.equal((accepted.body as {answer:string}).answer,'I can help you find campus information.');
   assert.equal(calls,1);
   const legacy=await invoke(researchAssistant,{},'Bearer '+fixtureToken);

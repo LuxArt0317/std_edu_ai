@@ -1,9 +1,8 @@
 import {useEffect,useState,type KeyboardEvent} from 'react';
 import {assistantCommandChoices,defaultAssistantPreferences,parseAssistantCommand,sanitizeAssistantPreferences,type AssistantCommandChoice,type AssistantPreferences} from '../../services/assistantPreferences.js';
-const key='stu-assistant-model-settings-v1';
 
 export function useAssistantCommands(query:string,setQuery:(value:string)=>void){
- const [preferences,setPreferences]=useState<AssistantPreferences>(()=>{try{return sanitizeAssistantPreferences(JSON.parse(localStorage.getItem(key)||'null'))||defaultAssistantPreferences;}catch{return defaultAssistantPreferences;}});
+ const [preferences,setPreferences]=useState<AssistantPreferences>(defaultAssistantPreferences);
  const [models,setModels]=useState<string[]>([]),[defaultModel,setDefaultModel]=useState(''),[notice,setNotice]=useState('');
  const [dismissed,setDismissed]=useState(false),[active,setActive]=useState(0);
  useEffect(()=>{const controller=new AbortController();fetch('/api/research-assistant?options=1',{signal:controller.signal})
@@ -11,7 +10,6 @@ export function useAssistantCommands(query:string,setQuery:(value:string)=>void)
   .then(value=>{setModels(Array.isArray(value.models)?value.models.filter((id:unknown)=>typeof id==='string'):[]);setDefaultModel(typeof value.defaultModel==='string'?value.defaultModel:'');})
   .catch(()=>{if(!controller.signal.aborted)setNotice('Model choices could not be loaded. Auto and thinking settings are still available.');});
   return()=>controller.abort();},[]);
- useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(preferences));}catch{/* Browser storage may be disabled. */}},[preferences]);
  useEffect(()=>{setDismissed(false);setActive(0);},[query]);
  const choices=dismissed?[]:assistantCommandChoices(query,models);
  function apply(choice:AssistantCommandChoice){
