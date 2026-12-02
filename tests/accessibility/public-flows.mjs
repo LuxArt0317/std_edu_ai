@@ -77,6 +77,14 @@ try{
   })),user);
 
   await fresh(page,"/campus-assistant");await page.getByRole("heading",{name:"Campus assistant",exact:true}).waitFor();await axeEvidence(page,"assistant-open");
+  await page.getByRole("button",{name:"Model: gpt-6.1-terra",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Thinking: medium",exact:true}).waitFor();
+  await page.getByPlaceholder("Ask a school question…").fill("/thinking low");
+  await page.getByPlaceholder("Ask a school question…").press("Enter");
+  await page.getByRole("button",{name:"Thinking: low",exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole("button",{name:"Model: gpt-6.1-terra",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Thinking: medium",exact:true}).waitFor();
   await page.getByPlaceholder("Ask a school question…").fill("招生資訊在哪裡？");await page.getByRole("button",{name:"Send",exact:true}).click();await page.getByRole("link",{name:"校方招生頁面"}).waitFor();await page.getByRole("heading",{name:"校園助理",exact:true}).waitFor();await axeEvidence(page,"assistant-citation-feedback",['[role="log"][aria-live="polite"]']);
   await page.getByRole("button",{name:"需要修正"}).click();await page.getByRole("button",{name:"送出意見"}).waitFor();await axeEvidence(page,"assistant-correction-expanded");
   await page.getByPlaceholder("Ask a school question…").fill("Where is the STU registrar?");await page.getByRole("button",{name:"Send",exact:true}).click();await page.getByText("Found online").waitFor();

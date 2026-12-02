@@ -853,3 +853,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #169: Hosted answer tone updated locally. All 11 Hosted API tests passed. Live model wording has not been evaluated.
 
 - #169: Hosted prompt now expressly asks for relevant proactive help such as a deadline, direct link, or prerequisite. Local API checks passed.
+
+- #222: Hosted default and page-load settings updated to GPT-6.1 Terra with medium thinking. Production verification follows the GitHub rollout.

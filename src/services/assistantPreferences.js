@@ -1,5 +1,5 @@
 export const assistantThinkingLevels=['auto','low','medium','high'];
-export const defaultAssistantPreferences={model:'auto',thinking:'auto'};
+export const defaultAssistantPreferences={model:'gpt-6.1-terra',thinking:'medium'};
 export function sanitizeAssistantPreferences(value){
  if(!value||typeof value!=='object'||typeof value.model!=='string'||value.model.length>100
   ||!(value.model==='auto'||/^gpt-[a-z0-9.-]+$/u.test(value.model))||!assistantThinkingLevels.includes(value.thinking))return null;
