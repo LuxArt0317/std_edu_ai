@@ -57,6 +57,15 @@ export async function inventoryApplicationApis(root){
    if(routes.some(row=>row.path===rewrite.source))continue;
    const target=new URL(rewrite.destination,'https://application.invalid'),backing=routes.find(row=>row.path===target.pathname);if(!backing)throw Error('API rewrite has no discoverable backing handler: '+rewrite.source);
    const fixedQuery=Object.fromEntries(target.searchParams),slug=rewrite.source.slice(5),control=slug==='assistant-api-tools';
+   if(slug==='fee-payment-history'&&fixedQuery.scope==='fee-payment-history'){
+    const queryFields=['from','through','charge_id','page'];
+    routes.push({...backing,slug,path:rewrite.source,aliasOf:backing.slug,fixedQuery,
+     methods:['GET'],readMethods:['GET'],queryFields,scopeHints:['fee-payment-history'],
+     querySchema:{type:'object',properties:{scope:{type:'string',enum:['fee-payment-history']},...Object.fromEntries(queryFields.map(key=>[key,{type:'string'}]))},additionalProperties:false},
+     description:'Read your saved dated tuition and fee payments, reversals, and undated-payment coverage. Optional from, through, charge_id and page filters. Use this for what was already paid; records do not confirm live bank settlement.',
+     sourceHash:createHash('sha256').update(backing.sourceHash+rewrite.source+JSON.stringify(fixedQuery)).digest('hex')});
+    continue;
+   }
    routes.push({...backing,slug,path:rewrite.source,aliasOf:backing.slug,fixedQuery,methods:verbs,description:control?'API tool discovery and reviewed-action control plane.':`API alias for ${backing.path} with fixed selectors ${JSON.stringify(fixedQuery)}. Existing handler permissions and validation apply.`,disabledReason:control?'Tool-control endpoints cannot be invoked recursively.':backing.disabledReason,sourceHash:createHash('sha256').update(backing.sourceHash+rewrite.source+JSON.stringify(fixedQuery)).digest('hex')});
   }
  }catch(error){if(error.code!=='ENOENT')throw error;}

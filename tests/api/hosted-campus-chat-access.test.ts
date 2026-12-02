@@ -196,3 +196,175 @@ test('Hosted Moodle file tool submits only exact activity metadata from the Post
   assert.equal(submitted, true);
   assert.equal(result.status, 'answered');
 });
+
+test('Hosted guidance search returns candidates before a chosen entry supplies facts', async () => {
+  const {runHostedCampusAgent} = await import('../../server/hostedCampusAssistant.js');
+  const calls = [
+    {name: 'search_campus_guidance', arguments: {query: 'I will miss two classes tomorrow'}},
+    {name: 'read_campus_guidance', arguments: {id: 'student-leave'}},
+  ];
+  let outputs: unknown[] = [];
+  const result = await runHostedCampusAgent('Where do I report an absence?', {
+    apiKey: 'fixture-only',
+    account: {user: {id: 'fixture-student'}, url: accountOrigin, key: 'fixture', token: fixtureToken},
+    fetchSession: async (target: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(target).endsWith('/events')) {
+        assert.ok(body.events.every((event: {success: boolean}) => event.success));
+        outputs = body.events.map((event: {output: string}) => JSON.parse(event.output).data);
+        return Response.json({});
+      }
+      assert.ok(calls.every(call => body.agent.tools.some((tool: {name: string}) => call.name === tool.name)));
+      return new Response([
+        {type: 'agent.session.requires_action', session: {id: 'fixture-guidance', required_actions: calls.map((call, index) => ({
+          ...call, type: 'function_call', call_id: String(index), turn_id: 'fixture-turn',
+        }))}},
+        {type: 'agent.session.turn.output_text.delta', delta: 'Use Student Leave.'},
+        {type: 'agent.session.turn.completed'},
+      ].map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''));
+    },
+  });
+  assert.equal(result.status, 'answered');
+  const candidates = outputs[0] as Record<string, unknown>[];
+  assert.deepEqual(candidates.slice(0, 1), [{
+    id: 'student-leave', question: 'Where is the leave (請假) section?',
+    summary: 'Report an absence from one or more classes or school days.',
+  }]);
+  assert.ok(candidates.every(candidate => Object.keys(candidate).sort().join(',') === 'id,question,summary'));
+  assert.match(JSON.stringify(outputs[1]), /\/school-affairs\/services\/leave/u);
+});
+
+
+test('Hosted guidance indexes every canonical FAQ question without answer prose', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const {readCampusGuidance} = await import('../../server/campusGuidance.js');
+  const faq = await readFile(new URL('../../docs/question-answer/README.md', import.meta.url), 'utf8');
+  const questions = [...faq.matchAll(/^### (Q\d{2})[.] (.+)$/gmu)];
+  assert.equal(questions.length, 53);
+  for (const [, number, question] of questions) {
+    const id = number === 'Q11' ? 'student-leave' : number === 'Q12' ? 'student-leave-history' : number.toLowerCase();
+    const entry = readCampusGuidance(id);
+    assert.equal(entry?.question, question);
+    if (!['Q01', 'Q03', 'Q11', 'Q12'].includes(number)) assert.deepEqual(entry?.facts, []);
+  }
+});
+
+test('Guidance hybrid search finds a meaning match without shared keywords and falls back on outage', async () => {
+  const {searchCampusGuidance} = await import('../../server/campusGuidance.js');
+  const {default: index} = await import('../../server/campusGuidance.embeddings.json', {with: {type: 'json'}});
+  const results = await searchCampusGuidance('temporarily step away', {
+    embed: async () => [index.entries['leave-of-absence'].vector],
+  });
+  assert.equal(results[0]?.id, 'leave-of-absence');
+  assert.deepEqual(Object.keys(results[0]).sort(), ['id', 'question', 'summary']);
+  const fallback = await searchCampusGuidance('file leave', {
+    embed: async () => { throw Error('provider unavailable'); },
+  });
+  assert.equal(fallback[0]?.id, 'student-leave');
+});
+
+test('Hosted cutoff composes a partial response from completed reads when the Hosted stream stalls', async t => {
+  const {runHostedCampusAgent} = await import('../../server/hostedCampusAssistant.js');
+  const events = (items: unknown[]) => items.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join('');
+  let composed = false;
+  const keepAlive = setTimeout(()=>{},1000);
+  t.after(()=>clearTimeout(keepAlive));
+  const result = await runHostedCampusAgent('How do I file leave?', {
+    apiKey: 'fixture-only',
+    account: {user:{id:'fixture-student'},url:accountOrigin,key:'fixture',token:fixtureToken},
+    timeoutMs: 600,
+    fetchSession: async (url: RequestInfo | URL, init?: RequestInit) => {
+      if(String(url).endsWith('/events'))return Response.json({});
+      const body = JSON.parse(String(init?.body));
+      if (body.agent.tools.length === 0) {
+        const input = JSON.parse(body.input);
+        assert.equal(input.evidence[0].tool, 'read_campus_guidance');
+        assert.match(JSON.stringify(input.evidence), /Student Leave form/u);
+        composed = true;
+        return new Response(events([
+          {type:'agent.session.turn.output_text.delta',delta:'Open the Student Leave form.'},
+          {type:'agent.session.turn.completed'},
+        ]));
+      }
+      const signal = init?.signal as AbortSignal;
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(events([
+            {type:'agent.session.requires_action',session:{id:'fixture-session',required_actions:[
+              {type:'function_call',call_id:'read',turn_id:'turn',name:'read_campus_guidance',arguments:{id:'student-leave'}},
+            ]}},
+          ])));
+          signal.addEventListener('abort', () => controller.error(signal.reason), {once:true});
+        },
+      }));
+    },
+  });
+  assert.equal(composed,true);
+  assert.equal(result.status,'answered');
+  assert.equal(result.answer,'Open the Student Leave form.');
+  assert.ok(result.activity?.some(step=>step.label==='Returned a partial answer'));
+});
+
+test('Hosted timetable keeps Moodle instructors when School Affairs is empty or unavailable',async t=>{
+  const previous=process.env.MOODLE_LIBRARY_BACKEND;
+  process.env.MOODLE_LIBRARY_BACKEND='postgres';
+  t.after(()=>{
+    if(previous===undefined)delete process.env.MOODLE_LIBRARY_BACKEND;
+    else process.env.MOODLE_LIBRARY_BACKEND=previous;
+  });
+  const id='10000000-0000-4000-8000-000000000001';
+  const course={id:'12',code:'STAT',title:'Statistics',term:'Term 1',instructor:'Professor Lin'};
+  let scheduleStatus='found';
+  t.mock.method(globalThis,'fetch',async (target:RequestInfo|URL,init?:RequestInit)=>{
+    const url=new URL(String(target));
+    assert.equal(new Headers(init?.headers).get('authorization'),'Bearer '+fixtureToken);
+    if(url.pathname==='/rest/v1/rpc/read_moodle_library'){
+      assert.equal(JSON.parse(String(init?.body)).p_view,'courses');
+      return Response.json({courses:[course],activities:[],grades:[],pages:[]});
+    }
+    assert.equal(url.pathname,'/rest/v1/affairs_enrollments');
+    assert.equal(url.searchParams.get('student.user_id'),'eq.'+id);
+    assert.equal(url.searchParams.get('section.source_mode'),'eq.verified');
+    assert.match(url.searchParams.get('select')??'',/room,instructor/);
+    if(scheduleStatus==='unavailable')return new Response(null,{status:503});
+    return Response.json(scheduleStatus==='empty'?[]:[{
+      status:'enrolled',student:{user_id:id},section:{
+        weekday:1,starts_at:'09:00:00',ends_at:'10:00:00',room:'A201',instructor:'Professor Lin',
+        course:{code:course.code,title:course.title},term:{label:course.term,starts_on:'2026-09-01',ends_on:'2027-01-01'},
+      },
+    }]);
+  });
+  const {runHostedCampusAgent}=await import('../../server/hostedCampusAssistant.js');
+  for(scheduleStatus of ['found','empty','unavailable']){
+    let submitted='';
+    const name='get_my_class_schedule';
+    await runHostedCampusAgent('Who teaches my classes and what rooms are they in?',{
+      apiKey:'fixture-only',
+      account:{user:{id,email:'student@example.test'},url:accountOrigin,key:'fixture',token:fixtureToken},
+      fetchSession:async(target:RequestInfo|URL,init?:RequestInit)=>{
+        const body=JSON.parse(String(init?.body));
+        if(String(target).endsWith('/events')){
+          submitted=body.events[0].output;
+          return Response.json({});
+        }
+        assert.ok(body.agent.tools.some((tool:{name:string})=>tool.name===name));
+        return new Response([
+          {type:'agent.session.requires_action',session:{id:'fixture-session',required_actions:[
+            {type:'function_call',turn_id:'turn-fixture',call_id:'schedule',name,arguments:{}},
+          ]}},
+          {type:'agent.session.turn.output_text.delta',delta:'Here is what I found.'},
+          {type:'agent.session.turn.completed'},
+        ].map(event=>'data: '+JSON.stringify(event)+'\n\n').join(''));
+      },
+    });
+    assert.ok(submitted);
+    const {data}=JSON.parse(submitted);
+    assert.equal(data.schoolAffairs.status,scheduleStatus);
+    assert.equal(data.moodle.courses[0].instructor,'Professor Lin');
+    assert.equal(data.moodle.courses[0].room,undefined);
+    if(scheduleStatus==='found'){
+      assert.equal(data.schoolAffairs.meetings[0].room,'A201');
+      assert.equal(data.schoolAffairs.meetings[0].instructor,'Professor Lin');
+    }
+  }
+});

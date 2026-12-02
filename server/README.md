@@ -475,3 +475,11 @@ Issue #121: semantic social-conversation routing acknowledges user self-reports 
 Issue #122: shared chat renderer supports source-derived `moodle-courses` views grouped by literal term. Answer subject names are matched to retrieved API rows; displayed marks/links are copied from records, not parsed from prose. The established grade-reader path uses the same adapter after a verified reply. Up to60selected course rows persist in browser and account conversations; other views retain12-row bounds. Full text remains expandable. `remark-gfm` and conservative collapsed-table repair handle Markdown table answers without raw HTML.
 
 Release #123 also applies academic sample exclusion to the direct owned timetable reader after validating all source pages, so alternate answer paths cannot restore the retired seed subjects.
+
+### Hosted campus guidance
+
+The Hosted workflow offers two read-only tools for campus procedures. `search_campus_guidance` returns candidate questions, summaries and IDs from a hybrid index combining English and Chinese keyword matching with embedding similarity. Keyword matches remain available when the embedding call fails. Only question metadata is embedded, and the search sends the query to the embedding provider. `read_campus_guidance` returns source-backed facts and links for the chosen ID. The catalog covers all 53 canonical FAQ questions and an additional semester leave entry. Most entries supply a topic summary and source links. The leave pilot also has curated procedure facts. The tools read public guidance and do not consult Evaluation Lab answers or account records.
+
+The shared catalog exposes `fee-payment-history.get` (HTTP `GET /api/fee-payment-history`) for verified callers. It supports date, charge and pagination filters and binds the owner from the session.
+
+Hosted chat has a 300-second total budget. The HTTP handler leaves five seconds for platform response delivery and reserves up to 25 seconds for a tool-free partial answer after lookup cutoff. Completed read results are retained within the request. If the final model call also fails, the assistant can return the bounded completed results with a coverage note.

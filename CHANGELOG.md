@@ -1,6 +1,26 @@
 # Changelog
 ## Unreleased
 
+- Make Hosted chatbot answers and timeout summaries lead with findings and proactively offer a relevant next step (#169).
+
+- Add selection-phase filtering to the Hosted timetable tool (#94).
+
+- Add an owner-scoped School Affairs timetable capture store and Hosted academic-year and semester lookup (#94).
+
+- Connect saved Moodle instructors and verified School Affairs classrooms to the Hosted timetable tool (#94).
+
+- Add a signed-in Hosted assistant tool for verified School Affairs timetable records (#94).
+
+- Reserve time for the Hosted assistant to answer using completed lookups when research times out (#220).
+
+- Expose saved payment history through the shared API tool catalog and add published tuition context to guidance (#219).
+
+- Combine keyword and semantic retrieval for Hosted campus guidance (#218).
+
+- Index all 53 campus FAQ questions in the Hosted guidance tool (#218).
+
+- Add opt-in campus guidance search and entry reads to the Hosted OpenAI tool catalog (#218).
+
 - Add dedicated signed-in Moodle material, activity, assignment, quiz, and file tools to the default Hosted OpenAI workflow (#138).
 
 - Preserve Moodle originals up to 150 MB using existing private storage parts (#138).

@@ -736,3 +736,26 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #138: Compared the 392 staged files against unresolved Google references using canonical file IDs within the active owner. No staged alias can fill an outstanding reference. Full recovery now requires authorized exports, restored source access or replacement files; production promotion remains gated on completeness.
 
 - #138: Added five explicit, read-only Moodle tools to the default Hosted OpenAI workflow. They reuse the verified application API and restrict inputs to the documented selectors for each view. The local hosted fixture, focused API tests and packaging verification passed. No live model, production transfer or deployment was run.
+
+- #218: Added Hosted-only search/read guidance tools. Seven focused tests and packaging passed. A live local Hosted run with a synthetic account searched guidance, used its existing public research tool, read guidance, and returned the Student Leave and Leave History links. A first run with a 26-second test timeout did not finish. No production deployment.
+
+- #218: Indexed all 53 FAQ questions for Hosted guidance. Search returns IDs, questions and summaries. Reads provide source links, with curated facts retained for the leave pilot. Eight focused tests and API packaging passed. No deployment.
+
+- #218: Added hybrid retrieval with 54 precomputed question metadata embeddings, keyword ranking, rank fusion and a lexical fallback. Nine focused tests and API packaging passed. Live embedding queries returned the expected leave entries. No deployment.
+
+- #219: Added the shared personal payment-history tool and curated published tuition figures. The tool reuses the existing ledger and rejects caller overrides. 21 focused tests and packaging passed. No database updates or deployment.
+
+- #220: Raised the Hosted budget to 300 seconds, preserving a final response window and completed tool evidence. The stalled-stream test passed, and the live Terra medium tuition replay completed in 168.6 seconds. It opened Q01 and Q52, reported both published rates and did not verify the missing IPIAC waiver facts. No deployment.
+
+
+- 2026-12-02 [#94] Checked Moodle navigation and added a read-only Hosted timetable tool. Syntax and fixture checks passed. Actual timetable retrieval remains pending authenticated source access.
+
+- 2026-12-02 [#94] Connected saved Moodle course instructors and verified School Affairs section instructors and rooms. Verified Hosted tool output for populated, empty and unavailable schedule responses.
+
+- #94: Checked all nine visible year/semester combinations at the withdrawal phase (summer at Summer I), saved the captures privately and checked year, term and owner isolation. All 11 Hosted API tests passed.
+
+- #94: Checked all 36 official combinations and verified local readback with phase filtering. Nine grids contained courses. The local database holds 93 scheduled period entries across phase snapshots and 12 unscheduled course entries.
+
+- #169: Shared concise, evidence-based voice across Hosted replies and timeout summaries. Verified the local Hosted API suite.
+
+- #169: Added proactive next-step guidance to the shared Hosted answer voice. The 11 Hosted API tests passed.

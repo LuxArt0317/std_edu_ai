@@ -829,3 +829,27 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 - #138: Compared the 392 staged files against unresolved Google references using canonical file IDs within the active owner. No staged alias can fill an outstanding reference. Full recovery now requires authorized exports, restored source access or replacement files; production promotion remains gated on completeness.
 
 - #138: Added five explicit, read-only Moodle tools to the default Hosted OpenAI workflow. They reuse the verified application API and restrict inputs to the documented selectors for each view. The local hosted fixture, focused API tests and packaging verification passed. No live model, production transfer or deployment was run.
+
+- #218: Added Hosted-only search/read guidance tools. Seven focused tests and packaging passed. A live local Hosted run with a synthetic account searched guidance, used its existing public research tool, read guidance, and returned the Student Leave and Leave History links. A first run with a 26-second test timeout did not finish. No production deployment.
+
+- #218: Indexed all 53 FAQ questions for Hosted guidance. Search returns IDs, questions and summaries. Reads provide source links, with curated facts retained for the leave pilot. Eight focused tests and API packaging passed. No deployment.
+
+- #218: Added hybrid retrieval with 54 precomputed question metadata embeddings, keyword ranking, rank fusion and a lexical fallback. Nine focused tests and API packaging passed. Live embedding queries returned the expected leave entries. No deployment.
+
+- #219: Added the shared personal payment-history tool and curated published tuition figures. The tool reuses the existing ledger and rejects caller overrides. 21 focused tests and packaging passed. No database updates or deployment.
+
+- #220: Raised the Hosted budget to 300 seconds, preserving a final response window and completed tool evidence. The stalled-stream test passed, and the live Terra medium tuition replay completed in 168.6 seconds. It opened Q01 and Q52, reported both published rates and did not verify the missing IPIAC waiver facts. No deployment.
+
+## 2 December 2026 update [Issue #94]
+
+The Hosted timetable tool is local and passed fixture checks. The STU Moodle dashboard redirected to sign-in, so an actual timetable import has not been verified.
+
+The Hosted timetable tool now combines the account’s two existing database reads. The actual university timetable and account-level row coverage remain unverified pending authenticated access.
+
+- #94: School Affairs exposed 114–116. Saved nine year/semester captures in the owner’s private SQLite database, including 33 periods for 11 Moodle-linked courses. The Postgres migration and Hosted year tool are local. Production import remains pending.
+
+- #94: The private local capture now covers all 36 visible year, term and phase combinations. Production publishing remains pending.
+
+- #169: Hosted answer tone updated locally. All 11 Hosted API tests passed. Live model wording has not been evaluated.
+
+- #169: Hosted prompt now expressly asks for relevant proactive help such as a deadline, direct link, or prerequisite. Local API checks passed.

@@ -1779,3 +1779,37 @@ All53question quality goal remains open; this release does not claim full privat
 - [ ] Verify every known Moodle workflow against its source and exercise the student-facing implementation locally.
 - [ ] Register and verify an owner-scoped hosted-agent tool for every new API or database capability. Preserve agent routing and orchestration unless a tool requires a change.
 - [ ] Verify the integrated local result before publishing any remaining changes.
+
+## [Issue #218] Hosted campus guidance pilot
+
+- [x] Register a two-stage guidance search and read for the default Hosted workflow.
+- [x] Verify candidate-only responses, the chosen entry read, and API packaging.
+- [x] Index all 53 FAQ questions with summaries and source links.
+
+- [x] Combine keyword and semantic ranking over the guidance question metadata.
+
+## [Issue #219] Shared tuition payment history
+
+- [x] Register the personal payment ledger as a shared read-only tool.
+- [x] Attach published tuition figures to the guidance entry and verify owner-scoped dispatch.
+
+## [Issue #220] Hosted deadline partial replies
+
+- [x] Set the total Hosted budget and reserve a final answer window.
+- [x] Preserve completed read evidence and verify cutoff recovery.
+- [x] Confirm live Terra medium tuition behavior.
+
+## Hosted class timetable [Issue #94]
+
+- [x] Add the verified, account-scoped schedule reader and Hosted tool.
+- [ ] Verify a signed-in STU timetable source and import actual meeting records.
+- [x] Connect stored Moodle instructors and verified School Affairs rooms and instructors in the Hosted timetable tool.
+
+- [x] Check all visible School Affairs timetable years and add the year-filtered Hosted reader.
+- [ ] Apply the timetable migration and publish private captures to the production project.
+
+- [x] Copy all available timetable phases into private local storage and add the phase selector.
+
+- [x] #169: Make Hosted answers and partial summaries more direct while keeping recommendations grounded.
+
+- [x] #169: Add a helpful, proactive voice to the Hosted prompt.

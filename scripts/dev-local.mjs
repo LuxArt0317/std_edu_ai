@@ -66,6 +66,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     let route=url.pathname.slice(5);
     if(route==='affairs-conversations'){route='affairs-data';url.searchParams.set('resource','conversations');}
+    if(route==='fee-payment-history'){route='affairs-data';url.searchParams.set('scope','fee-payment-history');}
     if(route==='assistant-api-tools'){route='affairs-data';url.searchParams.set('resource','assistant-api-tools');}
     if(!/^[a-z][a-z0-9-]*$/.test(route))return res.status(404).json({error:'Local API route not found.'});
     const filename=resolve(root,'api',route+'.ts');
