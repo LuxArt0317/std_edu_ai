@@ -1792,3 +1792,9 @@ All53question quality goal remains open; this release does not claim full privat
 
 - [x] Register the personal payment ledger as a shared read-only tool.
 - [x] Attach published tuition figures to the guidance entry and verify owner-scoped dispatch.
+
+## [Issue #220] Hosted deadline partial replies
+
+- [x] Set the total Hosted budget and reserve a final answer window.
+- [x] Preserve completed read evidence and verify cutoff recovery.
+- [x] Confirm live Terra medium tuition behavior.

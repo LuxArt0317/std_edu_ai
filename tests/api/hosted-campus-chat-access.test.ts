@@ -262,3 +262,45 @@ test('Guidance hybrid search finds a meaning match without shared keywords and f
   });
   assert.equal(fallback[0]?.id, 'student-leave');
 });
+
+test('Hosted cutoff composes a partial response from completed reads when the Hosted stream stalls', async t => {
+  const {runHostedCampusAgent} = await import('../../server/hostedCampusAssistant.js');
+  const events = (items: unknown[]) => items.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join('');
+  let composed = false;
+  const keepAlive = setTimeout(()=>{},1000);
+  t.after(()=>clearTimeout(keepAlive));
+  const result = await runHostedCampusAgent('How do I file leave?', {
+    apiKey: 'fixture-only',
+    account: {user:{id:'fixture-student'},url:accountOrigin,key:'fixture',token:fixtureToken},
+    timeoutMs: 600,
+    fetchSession: async (url: RequestInfo | URL, init?: RequestInit) => {
+      if(String(url).endsWith('/events'))return Response.json({});
+      const body = JSON.parse(String(init?.body));
+      if (body.agent.tools.length === 0) {
+        const input = JSON.parse(body.input);
+        assert.equal(input.evidence[0].tool, 'read_campus_guidance');
+        assert.match(JSON.stringify(input.evidence), /Student Leave form/u);
+        composed = true;
+        return new Response(events([
+          {type:'agent.session.turn.output_text.delta',delta:'Open the Student Leave form.'},
+          {type:'agent.session.turn.completed'},
+        ]));
+      }
+      const signal = init?.signal as AbortSignal;
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(events([
+            {type:'agent.session.requires_action',session:{id:'fixture-session',required_actions:[
+              {type:'function_call',call_id:'read',turn_id:'turn',name:'read_campus_guidance',arguments:{id:'student-leave'}},
+            ]}},
+          ])));
+          signal.addEventListener('abort', () => controller.error(signal.reason), {once:true});
+        },
+      }));
+    },
+  });
+  assert.equal(composed,true);
+  assert.equal(result.status,'answered');
+  assert.equal(result.answer,'Open the Student Leave form.');
+  assert.ok(result.activity?.some(step=>step.label==='Returned a partial answer'));
+});

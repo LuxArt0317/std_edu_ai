@@ -744,3 +744,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #218: Added hybrid retrieval with 54 precomputed question metadata embeddings, keyword ranking, rank fusion and a lexical fallback. Nine focused tests and API packaging passed. Live embedding queries returned the expected leave entries. No deployment.
 
 - #219: Added the shared personal payment-history tool and curated published tuition figures. The tool reuses the existing ledger and rejects caller overrides. 21 focused tests and packaging passed. No database updates or deployment.
+
+- #220: Raised the Hosted budget to 300 seconds, preserving a final response window and completed tool evidence. The stalled-stream test passed, and the live Terra medium tuition replay completed in 168.6 seconds. It opened Q01 and Q52, reported both published rates and did not verify the missing IPIAC waiver facts. No deployment.

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Reserve time for the Hosted assistant to answer using completed lookups when research times out (#220).
+
 - Expose saved payment history through the shared API tool catalog and add published tuition context to guidance (#219).
 
 - Combine keyword and semantic retrieval for Hosted campus guidance (#218).
