@@ -102,7 +102,7 @@ test('Moodle file lookup gives the assistant an exact activity link without stor
 test('shared payment history tool fixes the personal scope and rejects account overrides', async () => {
  const operationId = 'fee-payment-history.get';
  const result = await invokeApplicationApi(caller, {operationId, query:{from:'2026-09-01'}}, {
-  loadHandler: async slug => {
+  loadHandler: async (slug:string) => {
    assert.equal(slug, 'affairs-data');
    return async (req:any, res:any) => {
     assert.deepEqual(req.query, {scope:'fee-payment-history',from:'2026-09-01'});
