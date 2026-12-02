@@ -1787,3 +1787,8 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Index all 53 FAQ questions with summaries and source links.
 
 - [x] Combine keyword and semantic ranking over the guidance question metadata.
+
+## [Issue #219] Shared tuition payment history
+
+- [x] Register the personal payment ledger as a shared read-only tool.
+- [x] Attach published tuition figures to the guidance entry and verify owner-scoped dispatch.

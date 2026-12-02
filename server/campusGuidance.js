@@ -91,10 +91,22 @@ export async function searchCampusGuidance(query, {deadline = Date.now()+5000, e
     .map(([{id,question,summary}])=>({id,question,summary}));
 }
 
+const publishedTuitionFacts = {
+  q01: [
+    'The academic-year 115 daytime undergraduate table shows NT$53,390 per semester for Information/Design, Child Care and Family Services, and Information Management.',
+    'The Management/Applied Social Sciences category is NT$46,433 per semester, subject to department exceptions in the table.',
+    'These are published tuition and miscellaneous fee rates by program, separate from an individual bill or scholarship adjustment.',
+  ],
+  q03: [
+    'Saved charges and dated payment entries are distinct. An empty saved list does not establish that no payment was made.',
+    'Check the applicable term and compare with the receipt. The saved ledger does not establish real-time bank settlement.',
+  ],
+};
+
 export function readCampusGuidance(id) {
   if (typeof id !== 'string' || id.length > 80) throw Error('Invalid guidance entry ID');
   const entry = entries.find(candidate => candidate.id === id);
   if (!entry) return null;
-  const {question, summary, facts = [], links, source} = entry;
+  const {question, summary, facts = publishedTuitionFacts[id] ?? [], links, source} = entry;
   return {id, question, summary, facts, links, source};
 }

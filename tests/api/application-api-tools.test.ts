@@ -98,3 +98,22 @@ test('Moodle file lookup gives the assistant an exact activity link without stor
   activityUrl: '/dtm/course/import-81787?source=%2Fmod%2Furl%2Fview.php%3Fid%3D644487',
  }]});
 });
+
+test('shared payment history tool fixes the personal scope and rejects account overrides', async () => {
+ const operationId = 'fee-payment-history.get';
+ const result = await invokeApplicationApi(caller, {operationId, query:{from:'2026-09-01'}}, {
+  loadHandler: async slug => {
+   assert.equal(slug, 'affairs-data');
+   return async (req:any, res:any) => {
+    assert.deepEqual(req.query, {scope:'fee-payment-history',from:'2026-09-01'});
+    assert.equal(req.headers.authorization, 'Bearer '+caller.token);
+    res.status(200).json({rows:[{paidOn:'2026-09-02',amount:'100',currency:'TWD'}]});
+   };
+  },
+ });
+ assert.equal(result.status, 200);
+ assert.throws(() => validateApplicationApiCall({operationId, query:{scope:'fee-payment-history-admin'}}));
+ assert.throws(() => validateApplicationApiCall({operationId, query:{user_id:'another-account'}}));
+ assert.throws(() => validateApplicationApiCall({operationId, query:{resource:'conversations'}}));
+ await assert.rejects(() => invokeApplicationApi(null, {operationId}), {status:401});
+});

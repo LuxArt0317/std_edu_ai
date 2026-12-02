@@ -742,3 +742,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #218: Indexed all 53 FAQ questions for Hosted guidance. Search returns IDs, questions and summaries. Reads provide source links, with curated facts retained for the leave pilot. Eight focused tests and API packaging passed. No deployment.
 
 - #218: Added hybrid retrieval with 54 precomputed question metadata embeddings, keyword ranking, rank fusion and a lexical fallback. Nine focused tests and API packaging passed. Live embedding queries returned the expected leave entries. No deployment.
+
+- #219: Added the shared personal payment-history tool and curated published tuition figures. The tool reuses the existing ledger and rejects caller overrides. 21 focused tests and packaging passed. No database updates or deployment.

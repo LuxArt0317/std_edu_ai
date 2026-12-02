@@ -245,7 +245,7 @@ test('Hosted guidance indexes every canonical FAQ question without answer prose'
     const id = number === 'Q11' ? 'student-leave' : number === 'Q12' ? 'student-leave-history' : number.toLowerCase();
     const entry = readCampusGuidance(id);
     assert.equal(entry?.question, question);
-    if (!['Q11', 'Q12'].includes(number)) assert.deepEqual(entry?.facts, []);
+    if (!['Q01', 'Q03', 'Q11', 'Q12'].includes(number)) assert.deepEqual(entry?.facts, []);
   }
 });
 

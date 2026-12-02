@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/fee-payment-history",
+      "destination": "/api/affairs-data?scope=fee-payment-history"
+    },
+    {
       "source": "/api/assistant-api-tools",
       "destination": "/api/affairs-data?resource=assistant-api-tools"
     },

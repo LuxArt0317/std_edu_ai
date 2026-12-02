@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Expose saved payment history through the shared API tool catalog and add published tuition context to guidance (#219).
+
 - Combine keyword and semantic retrieval for Hosted campus guidance (#218).
 
 - Index all 53 campus FAQ questions in the Hosted guidance tool (#218).

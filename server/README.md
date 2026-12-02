@@ -479,3 +479,5 @@ Release #123 also applies academic sample exclusion to the direct owned timetabl
 ### Hosted campus guidance
 
 The Hosted workflow offers two read-only tools for campus procedures. `search_campus_guidance` returns candidate questions, summaries and IDs from a hybrid index combining English and Chinese keyword matching with embedding similarity. Keyword matches remain available when the embedding call fails. Only question metadata is embedded, and the search sends the query to the embedding provider. `read_campus_guidance` returns source-backed facts and links for the chosen ID. The catalog covers all 53 canonical FAQ questions and an additional semester leave entry. Most entries supply a topic summary and source links. The leave pilot also has curated procedure facts. The tools read public guidance and do not consult Evaluation Lab answers or account records.
+
+The shared catalog exposes `fee-payment-history.get` (HTTP `GET /api/fee-payment-history`) for verified callers. It supports date, charge and pagination filters and binds the owner from the session.
