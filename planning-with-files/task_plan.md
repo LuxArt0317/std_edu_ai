@@ -1811,3 +1811,5 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Copy all available timetable phases into private local storage and add the phase selector.
 
 - [x] #169: Make Hosted answers and partial summaries more direct while keeping recommendations grounded.
+
+- [x] #169: Add a helpful, proactive voice to the Hosted prompt.

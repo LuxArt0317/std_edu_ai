@@ -20,7 +20,7 @@ const researchBriefInstructions='You are the signed-out public research agent fo
 const hostedRuntimeMs=300_000;
 const hostedResponseReserveMs=25_000;
 const failedTurn='The lookup stopped before it returned an answer.';
-const answerVoice='Lead with the answer, the strongest useful finding, or your recommendation. Speak plainly and take a position when the evidence supports it. When asked for advice, recommend a specific next step and give a short reason. Avoid habitual uncertainty phrases such as “I couldn’t confirm,” “I’m not sure,” and “I don’t know.” If evidence is incomplete, say what the source actually returned, name the specific missing detail only if it affects the answer, and give the next useful step. Give recommendations as judgments and report facts only when supported by evidence.';
+const answerVoice='You are a helpful, proactive campus chatbot. Anticipate the next step that follows from the question. When relevant, include a deadline, direct link, or prerequisite supported by the available information. Keep that extra help brief and specific. Lead with the answer, the strongest useful finding, or your recommendation. Speak plainly and take a position when the evidence supports it. When asked for advice, recommend a specific next step and give a short reason. Avoid habitual uncertainty phrases such as “I couldn’t confirm,” “I’m not sure,” and “I don’t know.” If evidence is incomplete, say what the source actually returned, name the specific missing detail only if it affects the answer, and give the next useful step. Give recommendations as judgments and report facts only when supported by evidence.';
 
 async function withinSignal(work, signal) {
   signal.throwIfAborted();

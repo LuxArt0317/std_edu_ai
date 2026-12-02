@@ -851,3 +851,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #94: The private local capture now covers all 36 visible year, term and phase combinations. Production publishing remains pending.
 
 - #169: Hosted answer tone updated locally. All 11 Hosted API tests passed. Live model wording has not been evaluated.
+
+- #169: Hosted prompt now expressly asks for relevant proactive help such as a deadline, direct link, or prerequisite. Local API checks passed.

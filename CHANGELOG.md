@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-- Make Hosted chatbot answers and timeout summaries lead with findings and actionable recommendations (#169).
+- Make Hosted chatbot answers and timeout summaries lead with findings and proactively offer a relevant next step (#169).
 
 - Add selection-phase filtering to the Hosted timetable tool (#94).
 
