@@ -5,7 +5,7 @@ const dtm='/dtm';
 const legacyDtm='/school-sites/dtm.stu.edu.tw';
 const legacyElearning='/school-sites/elearning.stu.edu.tw';
 const controls=/[\u0000-\u0020\u007f-\u009f\u2028\u2029\ud800-\udfff]/u;
-const dtmHomePaths=[dtm,dtm+'/dashboard',dtm+'/my',dtm+'/assignments',dtm+'/grades',dtm+'/preferences',dtm+'/notifications',dtm+'/profile',dtm+'/messages',dtm+'/calendar',dtm+'/calendar/view.php'];
+const dtmHomePaths=[dtm,dtm+'/dashboard',dtm+'/my',dtm+'/assignments',dtm+'/grades',dtm+'/preferences',dtm+'/notifications',dtm+'/profile',dtm+'/messages',dtm+'/calendar',dtm+'/calendar/view.php',dtm+'/courses'];
 const elearningHomePaths=[elearningPath,elearningPath+'/categories',elearningPath+'/my-courses'];
 const dtmView=/^\/dtm\/course\/[A-Za-z0-9-]{1,72}(?:\/(?:materials|meetings|assignments|grades(?:\/overview)?|material\/[A-Za-z0-9-]{1,72}|assignment\/[A-Za-z0-9-]{1,72}(?:\/edit)?))?$/u;
 const elearningView=/^\/elearning\/(?:notice\/([1-9]\d{0,9})|course\/([1-9]\d{0,9})(?:\/activity\/([1-9]\d{0,9}))?)$/u;
@@ -28,7 +28,10 @@ export function learningLoginReturn(platform,value){
   if(typeof value!=='string'||value.length>3100||controls.test(value)||value.includes('\\'))return home;
   const [path,hash,...extra]=value.split('#');
   if(extra.length||hash!==undefined&&!/^[a-z0-9_-]{1,80}$/iu.test(hash))return home;
-  if(platform==='dtm')return dtmHomePaths.includes(path)||dtmView.test(path)?value:home;
+  if(platform==='dtm'){
+    if(path==='/dtm/course/index.php'||path==='/dtm/course/search.php')return dtm+'/courses';
+    return dtmHomePaths.includes(path)||dtmView.test(path)||/^\/dtm\/courses\/category\/\d{1,6}$/u.test(path)?value:home;
+  }
   const catalog=elearningCatalogPageRoute(path);
   if(catalog&&path.startsWith(elearningPath+'/')&&!(hash&&path.includes('?')))return catalog.path+(hash?'#'+hash:'');
   const matched=elearningView.exec(path);

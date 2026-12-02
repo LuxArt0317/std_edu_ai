@@ -1764,3 +1764,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] Verify the saved course and personal calendar records support export.
 - [x] Add day and month downloads and verify iCalendar parsing, dates, text, and UID stability.
 - [ ] Verify release and authenticated browser download.
+
+## [Issue #138] Browse saved Moodle courses
+
+- [x] Verify the owner-only course projection and cross-account read.
+- [x] Add the catalog, semester filters, search, and login-return routing.
+- [ ] Verify live deployment and authenticated browser navigation.
