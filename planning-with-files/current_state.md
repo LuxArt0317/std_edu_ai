@@ -845,3 +845,5 @@ Release candidate includes pending assistant updates and hosted replay seeding. 
 The Hosted timetable tool is local and passed fixture checks. The STU Moodle dashboard redirected to sign-in, so an actual timetable import has not been verified.
 
 The Hosted timetable tool now combines the account’s two existing database reads. The actual university timetable and account-level row coverage remain unverified pending authenticated access.
+
+- #94: School Affairs exposed 114–116. Saved nine year/semester captures in the owner’s private SQLite database, including 33 periods for 11 Moodle-linked courses. The Postgres migration and Hosted year tool are local. Production import remains pending.

@@ -5,7 +5,7 @@ import {publicProspectusContext} from './publicProspectusEvidence.js';
 import {publicWirelessSetup} from './publicWirelessFollowUp.js';
 import {publicPaymentAnswer} from './publicPaymentAnswer.js';
 import {applicationApiOperations,describeApplicationApi,invokeApplicationApi,redactApiToolValue} from './applicationApiTools.js';
-import {readLibrary} from './local-dtm/store.js';
+import {readLibrary,readSchoolTimetableCaptures} from './local-dtm/store.js';
 import {loadOwnAcademicGrades,loadOwnAffairsCharges,loadOwnClassSchedule,loadOwnMoodleCalendar,loadOwnGraduationReviewAnswer,loadOwnReleasedAssessments} from './affairsWorkspace.js';
 import {hasDemoWording} from './assistantStudentPresentation.js';
 import {hostedByteLength,hostedHistory,hostedImageFieldLength,hostedInputBytes} from '../src/services/hostedChatLimits.js';
@@ -102,6 +102,16 @@ const moodleReads = {
 };
 
 const studentReads={
+  get_my_official_timetable:{
+    description:'Read captured School Affairs timetable with rooms, weekday, exact periods and unscheduled courses. Use this for current and historical timetable questions. Optional academic_year is the Taiwan academic year (for example 115), semester is 一, 二, or 暑. An empty checked grid and an uncaptured semester are different. Weekday 1 is Monday, timezone Asia/Taipei.',
+    selectors:['academic_year','semester'],
+    read:async(account,deadline,selectors)=>({
+      source:'STU School Affairs My Timetable',
+      url:'https://infosys.stu.edu.tw/WebSelectCourse/SelectCourse/QryMyCourse',
+      timezone:'Asia/Taipei',
+      captures:await readSchoolTimetableCaptures({...account,requestDeadline:Math.min(deadline,account.requestDeadline??Infinity)},selectors),
+    }),
+  },
   get_my_class_schedule:{
     description:'Use for my class schedule, rooms or teachers. Read verified School Affairs meetings and saved Moodle course instructors for the signed-in student. Weekday 1 is Monday in Asia/Taipei. Moodle instructor records do not establish room or time. Relate the sources only when course code and term agree. Report missing fields or unavailable sources without guessing.',
     read:async(account,deadline)=>{
@@ -182,7 +192,7 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
   });
   if(account)for(const [name,tool] of Object.entries(studentReads))definitions.push({
     type:'function',name,description:tool.description,
-    parameters:{type:'object',properties:{},required:[],additionalProperties:false},
+    parameters:{type:'object',properties:Object.fromEntries((tool.selectors??[]).map(key=>[key,{type:'string'}])),required:[],additionalProperties:false},
   });
   if(account)for(const [name,tool] of Object.entries(guidanceTools))definitions.push({
     type:'function',name,description:tool.description,
@@ -263,8 +273,10 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
       }
       if(Object.hasOwn(studentReads,action.name)){
         const tool=studentReads[action.name];
-        if(Object.keys(action.arguments??{}).length)throw Error('Unexpected selectors');
-        const value=await tool.read(account,deadline);
+        const args=action.arguments??{};
+        if(typeof args!=='object'||Array.isArray(args)||Object.entries(args).some(([key,value])=>!tool.selectors?.includes(key)||typeof value!=='string'))
+          throw Error('Unexpected selectors');
+        const value=await tool.read(account,deadline,args);
         const {data,truncated}=redactApiToolValue(studentToolData(value)??null,account);
         report('hosted-'+action.name,action.name.replaceAll('_',' '),'Campus lookup completed.','complete');
         return {...identity,success:true,output:JSON.stringify({data,truncated})};

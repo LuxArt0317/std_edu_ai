@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add an owner-scoped School Affairs timetable capture store and Hosted academic-year and semester lookup (#94).
+
 - Connect saved Moodle instructors and verified School Affairs classrooms to the Hosted timetable tool (#94).
 
 - Add a signed-in Hosted assistant tool for verified School Affairs timetable records (#94).

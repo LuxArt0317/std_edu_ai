@@ -58,8 +58,37 @@ async function open(create=false){
  CREATE TABLE IF NOT EXISTS courses(owner TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL,term TEXT NOT NULL,code TEXT NOT NULL,instructor TEXT NOT NULL,PRIMARY KEY(owner,id));
  CREATE TABLE IF NOT EXISTS pages(owner TEXT NOT NULL,key TEXT NOT NULL,course_id TEXT,title TEXT NOT NULL,text TEXT NOT NULL,payload TEXT NOT NULL,captured_at TEXT NOT NULL,PRIMARY KEY(owner,key));
  CREATE TABLE IF NOT EXISTS activities(owner TEXT NOT NULL,id TEXT NOT NULL,course_id TEXT NOT NULL,section TEXT NOT NULL,position INTEGER NOT NULL,title TEXT NOT NULL,kind TEXT NOT NULL,description TEXT NOT NULL,availability TEXT NOT NULL,source_key TEXT,PRIMARY KEY(owner,course_id,id),FOREIGN KEY(owner,course_id) REFERENCES courses(owner,id));
+ CREATE TABLE IF NOT EXISTS school_timetable_captures(owner TEXT NOT NULL,academic_year INTEGER NOT NULL,semester TEXT NOT NULL,phase TEXT NOT NULL,captured_at TEXT NOT NULL,meetings TEXT NOT NULL,unscheduled TEXT NOT NULL,PRIMARY KEY(owner,academic_year,semester,phase));
  CREATE TABLE IF NOT EXISTS grade_rows(owner TEXT NOT NULL,page_key TEXT NOT NULL,table_index INTEGER NOT NULL,row_index INTEGER NOT NULL,cells TEXT NOT NULL,PRIMARY KEY(owner,page_key,table_index,row_index),FOREIGN KEY(owner,page_key) REFERENCES pages(owner,key));`);return db;
 }
+/** Read captured official timetable grids for the authenticated owner. */
+export async function readSchoolTimetableCaptures(account, {academic_year, semester} = {}){
+ const {id}=principal(account);
+ if(academic_year!==undefined&&!/^(?:1[0-9]{2}|200)$/.test(academic_year)||
+    semester!==undefined&&!['一','二','暑'].includes(semester))throw new AffairsWorkspaceError('Invalid timetable year or semester.',400);
+ if(postgresLibrary()){
+  const params=new URLSearchParams({owner:'eq.'+id,select:'academic_year,semester,phase,captured_at,meetings,unscheduled',order:'academic_year.desc,semester.asc,phase.asc',limit:'100'});
+  if(academic_year)params.set('academic_year','eq.'+academic_year);
+  if(semester)params.set('semester','eq.'+semester);
+  const remaining=Math.min(12000,(account.requestDeadline??Infinity)-Date.now());
+  if(remaining<=0)throw new AffairsWorkspaceError('Timetable lookup deadline reached.',503);
+  const response=await fetch(postgresProject(account)+'/rest/v1/school_timetable_captures?'+params,{
+   redirect:'error',signal:AbortSignal.timeout(remaining),headers:{apikey:account.key,Authorization:'Bearer '+account.token},
+  });
+  if(!response.ok)throw new AffairsWorkspaceError('Saved timetable is unavailable.',503);
+  return response.json();
+ }
+ const db=await open();
+ if(!db)throw new AffairsWorkspaceError('Saved timetable is unavailable.',503);
+ try{
+  return db.prepare(`SELECT academic_year,semester,phase,captured_at,meetings,unscheduled
+   FROM school_timetable_captures WHERE owner=? AND (? IS NULL OR academic_year=?)
+   AND (? IS NULL OR semester=?) ORDER BY academic_year DESC,semester,phase LIMIT 100`)
+   .all(id,academic_year??null,academic_year??null,semester??null,semester??null)
+   .map(row=>({...row,meetings:JSON.parse(row.meetings),unscheduled:JSON.parse(row.unscheduled)}));
+ }finally{db.close();}
+}
+
 const str=(v,max=200000)=>typeof v==='string'&&v.length<=max&&!v.includes('\0');
 function validInlineImages(images) {
  if(!Array.isArray(images)||images.length>8)return false;
