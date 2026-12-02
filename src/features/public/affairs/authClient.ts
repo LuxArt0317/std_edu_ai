@@ -19,6 +19,7 @@ export const affairsCallbackPath = '/school-affairs/auth/callback';
 const returnKey = 'stu-school-affairs-return';
 export function safeSchoolReturnPath(value:string|null,fallback='/school-affairs') {
   if(value==='/campus-assistant')return value;
+  if(value==='/dtm/course/index.php'||value==='/dtm/course/search.php')return '/dtm/courses';
   const selectedOffering=catalogDetailRoute(value);
   if(selectedOffering)return selectedOffering.path;
   if(value?.startsWith('/elearning/')){

@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add searchable signed-in Moodle course categories and semester filters (#138).
+
 - Export private Moodle calendar events for a selected day or month as an iCalendar file (#138).
 
 - Add private personal events to the Moodle calendar (#138).

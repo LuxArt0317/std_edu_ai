@@ -59,3 +59,5 @@ The private Moodle Calendar combines dated personal assignment records with save
 Calendar personal events are stored in the signed-in account’s private database rows. Add, edit, or delete them in the calendar. A personal event may span multiple days. Dates and times use Taipei wall time and are separate from university Moodle events.
 
 The calendar export downloads a standard iCalendar file for the selected day or month. Choose course activities, personal events, or both. Dates are serialized in UTC from Taipei time. Links open saved stu.best activities. The file is created in the browser from the loaded account data.
+
+The signed-in course catalog opens at /dtm/courses. It lists the current account’s saved Moodle courses and supports search by course name, code, and instructor, with a semester filter. The home semester links and recognized Moodle index aliases open this page. The page links to the university catalog for school-wide browsing.

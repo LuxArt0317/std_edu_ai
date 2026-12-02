@@ -162,3 +162,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #138: Added database-backed personal Moodle calendar events. Verified form rendering, Taipei date bounds, month overlap and owner-only permissions. Rolled back all test changes.
 
 - #138: Audited 129 unresolved resource listings across 19 courses and added private iCalendar export. Verified the generated files using the existing calendar parser.
+
+- #138: Added signed-in Moodle course catalog navigation. Verified 47 scoped course rows and no crossed rows, semester and instructor search, and Moodle course index routing.

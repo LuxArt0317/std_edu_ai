@@ -6,6 +6,7 @@ import {DtmNotificationBell,DtmNotifications} from './DtmNotifications';
 import {DtmProfile} from './DtmProfile';
 import {DtmMessages} from './DtmMessages';
 import {DtmCalendar} from './DtmCalendar';
+import {DtmCourseCatalog} from './DtmCourseCatalog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ChevronDown, ChevronRight, ExternalLink, LogOut, MessageSquare, Search } from 'lucide-react';
@@ -45,8 +46,8 @@ const dashboardSocials=[
 
 type CourseHeader=Pick<DtmCourse,'id'|'title'|'code'|'term'>&Partial<Pick<DtmCourse,'sourceMode'>>;
 type DtmWorkspaceRoute = {mode:'home'|'login'|'dashboard'|'assignments'|'quizzes'|'materials'|'grades'|'course'|'missing';id?:string;view?:DtmView;gradeReportView?:'overview';assignmentId?:string;submissionView?:'detail'|'edit';materialId?:string;participants?:boolean;quizzes?:boolean;resources?:boolean;forums?:boolean};
-type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'} | {mode:'notifications'} | {mode:'profile'} | {mode:'messages'} | {mode:'calendar'};
-function dtmRoute(pathname:string):DtmRoute {
+type DtmRoute = DtmWorkspaceRoute | {mode:'preferences'} | {mode:'notifications'} | {mode:'profile'} | {mode:'messages'} | {mode:'calendar'} | {mode:'catalog';category?:string};
+function dtmRoute(pathname:string, search:string):DtmRoute {
   const path = pathname.replace(/^\/school-sites\/dtm\.stu\.edu\.tw/,'/dtm').replace(/\/$/,'');
   if (path==='/dtm/login'||path==='/dtm/login/index.php') return {mode:'login'};
   if (path==='/dtm') return {mode:'home'};
@@ -60,6 +61,13 @@ function dtmRoute(pathname:string):DtmRoute {
   if (path==='/dtm/profile') return {mode:'profile'};
   if (path==='/dtm/messages') return {mode:'messages'};
   if (path==='/dtm/calendar'||path==='/dtm/calendar/view.php') return {mode:'calendar'};
+  if (path==='/dtm/courses'||path==='/dtm/course/search.php') return {mode:'catalog'};
+  if (path==='/dtm/course/index.php') {
+    const category=new URLSearchParams(search).get('categoryid');
+    return {mode:'catalog',category:category && categories.some(([, ,id])=>String(id)===category && id!==1)?category:undefined};
+  }
+  const category=/^\/dtm\/courses\/category\/(\d{1,6})$/u.exec(path);
+  if (category) return {mode:'catalog',category:category[1]};
   const overview=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/grades\/overview$/.exec(path);
   if(overview)return {mode:'course',id:overview[1],view:'grades',gradeReportView:'overview'};
   const material=/^\/dtm\/course\/([a-zA-Z0-9-]+)\/material\/([a-zA-Z0-9-]+)$/.exec(path);
@@ -115,6 +123,7 @@ function Navigation({courses,home,dashboard,selected,view,gradeReportView,materi
       <Link className="dtm-tree-home" to="/dtm" aria-current={home?'page':undefined}>{t('首頁','Home')}</Link>
       <Link className="dtm-tree-page" to="/dtm/dashboard" aria-current={dashboard?'page':undefined}>{t('儀表板','Dashboard')}</Link>
       <Link className="dtm-tree-page" to="/dtm/calendar">{t('行事曆','Calendar')}</Link>
+      <Link className="dtm-tree-page" to="/dtm/courses">{t('課程目錄','Course catalog')}</Link>
       <details className="dtm-tree">
         <summary>{t('網站頁面','Site pages')}</summary>
         <ul><li><Link to="/dtm#dtm-announcements">{t('系統公告','System announcements')}</Link></li></ul>
@@ -238,11 +247,11 @@ function DtmHome({courses,t}:{courses:DtmCourse[];t:DtmTranslate}) {
           {id===1&&<ul className="dtm-other-categories">{otherCategories.map(([zh,en,categoryId,total])=>
             <li key={categoryId}><OfficialLink href={official+'course/index.php?categoryid='+categoryId}>{t(zh,en)}{total>0?' ('+total+')':''}</OfficialLink></li>)}</ul>}
           {matching.filter(course=>course.term===label).map(course=><Link className="dtm-course-link" to={courseHref(course.id)} key={course.id}>{course.title}<ChevronRight size={16}/></Link>)}
-          {id!==1 && <OfficialLink href={official+'course/index.php?categoryid='+id}>{t('開啟校方課程類別','Open university category')}</OfficialLink>}
+          {id!==1 && <Link to={'/dtm/courses/category/'+id}>{t('瀏覽此學期課程','Browse saved courses in this semester')}</Link>}
         </div>
       </details>)}
     </div>
-    <OfficialLink href={official+'course/index.php?browse=categories&page=1&categoryid=0'}>{t('查看所有校方課程類別','See all university course categories')}</OfficialLink>
+    <Link to="/dtm/courses">{t('瀏覽課程目錄','Browse course catalog')}</Link>
     <label className="dtm-search"><Search size={18} aria-hidden="true"/>{t('搜尋我的課程','Search my courses')}
       <input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder={t('代碼或課程名稱','Code or course name')}/>
     </label>
@@ -416,7 +425,7 @@ function DtmPreferences({userId,locale,onSaved,t}:{userId:string;locale:DtmLocal
 
 export default function DigitalMaterials() {
   const {pathname,search,hash}=useLocation();
-  const route=dtmRoute(pathname);
+  const route=dtmRoute(pathname,search);
   const navigate=useNavigate();
   const {user,loading}=useAffairsAuth();
   const metadataLocale=readDtmLocale(user?.user_metadata?.stu_dtm_locale);
@@ -433,7 +442,7 @@ export default function DigitalMaterials() {
   if (loading) return <main className="dtm-loading" role="status">{t('正在確認 Google 登入…','Checking your Google session…')}</main>;
   if (user&&route.mode==='login') return <Navigate to={returnTo} replace/>;
   if (!user&&route.mode!=='login') {
-    const target=safeSchoolReturnPath((legacyDtmWorkspacePath(pathname)??pathname)+hash,'/dtm');
+    const target=route.mode==='catalog' ? '/dtm/courses'+(route.category?'/category/'+route.category:'') : safeSchoolReturnPath((legacyDtmWorkspacePath(pathname)??pathname)+hash,'/dtm');
     return <Navigate to={target==='/dtm'?'/dtm/login':'/dtm/login?next='+encodeURIComponent(target)} replace/>;
   }
   async function signIn() {
@@ -497,7 +506,7 @@ export default function DigitalMaterials() {
         <Button size="lg" onClick={()=>void signIn()} disabled={busy}><img src="/auth/google-g.png" alt="" width="20" height="20"/>{busy?t('連線中…','Opening Google…'):'Continue with Google'}</Button>
         <p className="dtm-note">{t('校方教材與正式成績請使用校方數位教材網。','Use university Moodle for official materials and grades.')}</p>
         <p><OfficialLink href={official} icon>{t('開啟校方 Moodle','Open university Moodle')}</OfficialLink> · <Link to="/school-affairs/login">{t('校務系統','School Affairs')}</Link></p>
-      </section>:route.mode==='calendar'?<DtmCalendar key={user.id} userId={user.id} t={t}/>:route.mode==='messages'?<DtmMessages key={user.id} userId={user.id} t={t}/>:route.mode==='profile'?<DtmProfile key={user.id} user={user} displayName={displayName} t={t}/>:route.mode==='notifications'?<><h1>{t('通知','Notifications')}</h1><DtmNotifications key={user.id} userId={user.id} t={t}/></>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
+      </section>:route.mode==='catalog'?<DtmCourseCatalog key={user.id+':'+(route.category??'')} userId={user.id} category={route.category} t={t}/>:route.mode==='calendar'?<DtmCalendar key={user.id} userId={user.id} t={t}/>:route.mode==='messages'?<DtmMessages key={user.id} userId={user.id} t={t}/>:route.mode==='profile'?<DtmProfile key={user.id} user={user} displayName={displayName} t={t}/>:route.mode==='notifications'?<><h1>{t('通知','Notifications')}</h1><DtmNotifications key={user.id} userId={user.id} t={t}/></>:route.mode==='preferences'?<DtmPreferences key={user.id} userId={user.id} locale={preferred??locale} t={t}
         onSaved={next=>{clearLocaleOverride();setSavedLanguage({userId:user.id,locale:next});}}/>:<SignedInWorkspace key={user.id} userId={user.id} route={route} t={t} hash={hash} displayName={displayName}
         creatingCourse={creatingCourseFor===user.id} onCreatingCourseChange={open=>setCreatingCourseFor(open?user.id:null)}/>}
     </main>
