@@ -125,3 +125,74 @@ test('the campus model catalog advertises the actual Hosted default',async t=>{
   assert.equal((options as {defaultModel:string}).defaultModel,'gpt-6.1-terra');
   assert.deepEqual((options as {models:string[]}).models,['gpt-6.2-astra','gpt-6.1-terra']);
 });
+
+test('Hosted Moodle file tool submits only exact activity metadata from the Postgres reader', async t => {
+  const settings = {
+    VITE_SUPABASE_URL: accountOrigin, VITE_SUPABASE_PUBLISHABLE_KEY: 'fixture-publishable',
+    MOODLE_LIBRARY_BACKEND: 'postgres',
+  };
+  const previous = Object.fromEntries(Object.keys(settings).map(key => [key, process.env[key]]));
+  Object.assign(process.env, settings);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const course = {id: '12', title: 'Statistics', term: '115-1', code: 'S12', instructor: 'Teacher'};
+  const pageKey = '/mod/url/view.php?id=99';
+  const file = 'https://dtm.stu.edu.tw/pluginfile.php/123/mod_resource/content/1/Textbook.pdf';
+  const asset = {filename: 'Textbook.pdf', byte_size: 24, source_url: file, storage_path: 'private/book'};
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, accountOrigin);
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer ' + fixtureToken);
+    if (url.pathname === '/auth/v1/user') {
+      return Response.json({id: '10000000-0000-4000-8000-000000000001', email: 'student@example.test', identities: [{provider: 'google'}]});
+    }
+    if (url.pathname === '/rest/v1/rpc/read_moodle_library') {
+      assert.equal(JSON.parse(String(init?.body)).p_page, pageKey);
+      return Response.json({courses: [course], activities: [], grades: [], pages: [{
+        payload: {url: 'https://dtm.stu.edu.tw' + pageKey, courseId: '12', links: [{url: file}]},
+        captured_at: '2026-12-02T00:00:00Z',
+      }]});
+    }
+    assert.equal(url.pathname, '/rest/v1/moodle_library_assets');
+    assert.equal(url.searchParams.get('course_id'), 'eq.12');
+    return Response.json([asset, {...asset, filename: 'Unrelated.pdf', source_url: file + '?forcedownload=1'}]);
+  });
+  const {runHostedCampusAgent} = await import('../../server/hostedCampusAssistant.js');
+  let submitted = false;
+  const result = await runHostedCampusAgent('Where is the Statistics textbook in Moodle?', {
+    apiKey: 'fixture-only',
+    account: {user: {id: '10000000-0000-4000-8000-000000000001'}, url: accountOrigin, key: 'fixture', token: fixtureToken},
+    fetchSession: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(input).endsWith('/events')) {
+        const reply = body.events[0];
+        assert.equal(reply.success, true);
+        assert.deepEqual(JSON.parse(reply.output).data, {assets: [{
+          filename: 'Textbook.pdf', byte_size: 24, courseUrl: '/dtm/course/import-12',
+          activityUrl: '/dtm/course/import-12?source=' + encodeURIComponent(pageKey),
+        }]});
+        submitted = true;
+        return Response.json({});
+      }
+      const name = 'find_my_moodle_files';
+      for (const toolName of [name, 'find_my_moodle_materials', 'list_my_moodle_activities', 'get_my_moodle_assignments', 'get_my_moodle_quizzes']) {
+        assert.ok(body.agent.tools.some((tool: {name: string}) => tool.name === toolName));
+      }
+      assert.ok(body.agent.tools.some((tool: {name: string}) => tool.name === name));
+      return new Response([
+        {type: 'agent.session.requires_action', session: {id: 'fixture-session', required_actions: [{
+          type: 'function_call', turn_id: 'turn-fixture', call_id: 'moodle-file', name,
+          arguments: {course_id: '12', page_key: pageKey},
+        }]}},
+        {type: 'agent.session.turn.output_text.delta', delta: 'Open the Statistics textbook activity.'},
+        {type: 'agent.session.turn.completed'},
+      ].map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''));
+    },
+  });
+  assert.equal(submitted, true);
+  assert.equal(result.status, 'answered');
+});

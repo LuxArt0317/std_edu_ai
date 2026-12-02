@@ -1,3 +1,6 @@
+export function dtmImportedCourseReturn(path:string,search:string):string|null;
+export function dtmCourseSearchQuery(search:string):string;
+export function dtmCatalogSearchPath(query:string):string;
 export type LearningPlatform='dtm'|'elearning';
 export type LearningEntryRoute={context:string;platform:LearningPlatform;kind:string;destination:string;guest:string};
 export type LearningEntrySelection=LearningEntryRoute&{topic:'credentials'|'destination'|'login'};

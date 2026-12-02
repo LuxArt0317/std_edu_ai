@@ -90,12 +90,14 @@ async function context({signedIn=true,paged=false}={}){
     if(url.origin!==base||request.method()!=='GET')return deny();
     if(url.pathname==='/@vite/client'||url.pathname.startsWith('/src/'))return deny();
     if(!url.pathname.startsWith('/api/'))return route.continue();
+    if(url.pathname==='/api/research-assistant'&&url.search==='?options=1')return route.fulfill({json:{enabled:false}});
     try{
       const id=tokenUser(request);
       if(url.pathname==='/api/affairs-conversations'){exactKeys(url.searchParams,[]);return route.fulfill({json:{conversations:[]}});}
       if(url.pathname!=='/api/affairs-data')return deny();
       const scope=url.searchParams.get('scope');
       evidence.apiReads.push({scope:scope||'snapshot',caller:id===userA.id?'A':'B'});
+      if(scope==='dtm-library'){exactKeys(url.searchParams,['scope']);return route.fulfill({json:{enabled:true,courses:[],pages:[],counts:{pages:0,activities:0,gradeRows:0}}});}
       if(scope===null){exactKeys(url.searchParams,[]);return route.fulfill({json:snapshot(id)});}
       if(scope==='dtm-grade-report'){
         exactKeys(url.searchParams,['scope','course_id']);const selected=url.searchParams.get('course_id');
@@ -125,7 +127,7 @@ async function context({signedIn=true,paged=false}={}){
   });
   await ctx.addInitScript(()=>{if(window.top===window&&['http:','https:'].includes(location.protocol))localStorage.setItem('stu-dtm-language','zh');});
   await ctx.routeWebSocket('**/*',socket=>{evidence.blockedRequests.push({method:'WEBSOCKET'});socket.close();});
-  ctx.on('page',page=>{page.on('pageerror',error=>evidence.pageErrors.push(error.message));page.on('response',response=>{const path=new URL(response.url()).pathname;if(/^\/assets\/index-[\w-]+\.js$/.test(path)&&!evidence.entries.includes(path))evidence.entries.push(path);});});
+  ctx.on('page',page=>{page.on('pageerror',error=>evidence.pageErrors.push(error.message));page.on('response',response=>{const path=new URL(response.url()).pathname;if(/^\/assets\/(?:index|main)-[\w-]+\.js$/.test(path)&&!evidence.entries.includes(path))evidence.entries.push(path);});});
   return {ctx,state};
 }
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));});}

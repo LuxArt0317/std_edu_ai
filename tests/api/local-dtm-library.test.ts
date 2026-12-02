@@ -69,7 +69,20 @@ test('local Moodle import persists and isolates callers, upserts, and disables o
  const unsafeImage={...quizReview.questions[0].images[0],url:'https://thirdparty.test/pluginfile.php/question.png'};
  const wrongOrigin={...quizReview,questions:[{...quizReview.questions[0],images:[unsafeImage]}]};
  assert.throws(()=>validateImport({courses:[course],pages:[{...quizPage,quizReview:wrongOrigin}]}),/Invalid quiz review/);
- process.env.VERCEL='1';assert.equal((await readLibrary(owner)).enabled,false);await assert.rejects(importLibrary(owner,{courses:[course],pages:[page]}),/disabled/);
+ const resources=Array.from({length:151},(_,index)=>({
+   ...page,url:'https://dtm.stu.edu.tw/mod/url/view.php?id='+String(80000+index),
+   title:'Resource '+String(index),activities:[],
+ }));
+ await importLibrary(owner,{courses:[course],pages:resources});
+ const lastResource=resources.at(-1)!;
+ assert.ok(!(await readLibrary(owner,{course_id:course.id})).pages.some(row=>row.url===lastResource.url));
+ const exact=(await readLibrary(owner,{course_id:course.id,page_key:sourceKey(lastResource.url)})).pages;
+ assert.deepEqual(exact.map(row=>row.title),[lastResource.title]);
+ process.env.VERCEL='1';
+ process.env.VERCEL_ENV='production';
+ await assert.rejects(readLibrary(owner),{status:503,message:'Hosted Moodle storage is not configured.'});
+ await assert.rejects(readLibrary(owner,{view:'assets',course_id:'12'}),{status:503});
+ await assert.rejects(importLibrary(owner,{courses:[course],pages:[page]}),/disabled/);
  }finally{for(const [key,value]of Object.entries({LOCAL_DTM_DATABASE:old.path,LOCAL_DTM_IMPORT_EMAIL:old.email,VERCEL:old.vercel,VERCEL_ENV:old.env})){if(value===undefined)delete process.env[key];else process.env[key]=value;}rmSync(directory,{recursive:true});}
 });
 test('source allowlist rejects credentials, control pages and bad activities',()=>{
@@ -100,4 +113,24 @@ test('course discovery, term selection and structured activity/grade reads share
  assert.equal((await readLibrary(stranger,{view:'activities',course_id:'12'})).activities?.length,0);assert.equal((await readLibrary(owner,{course_id:'12',term:other.term})).pages.length,0);
  for(const query of [{course_id:'bad'},{term:['bad']},{offset:'-1'},{offset:'1e2'}])await assert.rejects(readLibrary(owner,query),/Invalid|Choose/);
  }finally{for(const [key,value]of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}rmSync(directory,{recursive:true});}
+});
+
+test('Postgres activity listing accepts entries without individual source pages', async t => {
+ const previous = process.env.MOODLE_LIBRARY_BACKEND;
+ process.env.MOODLE_LIBRARY_BACKEND = 'postgres';
+ t.after(() => {
+  if (previous === undefined) delete process.env.MOODLE_LIBRARY_BACKEND;
+  else process.env.MOODLE_LIBRARY_BACKEND = previous;
+ });
+ t.mock.method(globalThis, 'fetch', async () => Response.json({
+  courses: [course], grades: [], pages: [], counts: {pages: 0, activities: 1, gradeRows: 0},
+  activities: [{
+   id: 'module-123', courseId: '12', title: 'Essay', section: 'Assignments', kind: 'assign',
+   description: '', availability: '', sourceKey: null, capturedKey: null,
+  }],
+ }));
+ const result = await readLibrary(owner, {view: 'activities', course_id: '12'});
+ assert.equal(result.activities?.[0].url, '/dtm/course/import-12');
+ assert.equal(result.activities?.[0].detailAvailable, false);
+ assert.equal(result.activities?.[0].completionStatus, 'unknown');
 });

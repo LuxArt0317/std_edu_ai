@@ -43,6 +43,24 @@ export async function verifyAffairsToken(token) {
   return {user,token,url,key};
 }
 
+/** Read upcoming personal Moodle events through the caller's existing RLS session. */
+export async function loadOwnMoodleCalendar(account, deadline, now = Date.now()) {
+  const taipei = timestamp => new Date(timestamp + 8 * 60 * 60 * 1000).toISOString().slice(0, 19);
+  const from = taipei(now);
+  const until = taipei(now + 30 * 24 * 60 * 60 * 1000);
+  const rows = await request({...account, requestDeadline:deadline}, 'dtm_personal_calendar_events', {
+    query:{
+      select:'title,starts_taipei,ends_taipei',
+      user_id:'eq.'+account.user.id,
+      starts_taipei:'lt.'+until,
+      or:'(starts_taipei.gte.'+from+',ends_taipei.gt.'+from+')',
+      order:'starts_taipei.asc,id.asc',
+      limit:51,
+    },
+  });
+  return {from,until,timeZone:'Asia/Taipei',complete:rows.length<=50,events:rows.slice(0,50),url:'https://stu.best/dtm/calendar'};
+}
+
 async function request(account, table, options = {}) {
   const {rpc=false,body,query={},exactCount=false,readJson,errorMessages,observeRead}=options;
   const target=new URL(`${account.url}/rest/v1/${rpc?'rpc/':''}${table}`);

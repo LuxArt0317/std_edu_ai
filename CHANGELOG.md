@@ -1,6 +1,50 @@
 # Changelog
 ## Unreleased
 
+- Add dedicated signed-in Moodle material, activity, assignment, quiz, and file tools to the default Hosted OpenAI workflow (#138).
+
+- Preserve Moodle originals up to 150 MB using existing private storage parts (#138).
+
+- Preserve imported Moodle HTML discussion attachments as private binary downloads (#138).
+
+- Preview published Google Slides from imported Moodle materials on request (#138).
+
+- Play privately stored Moodle quiz introduction recordings inline (#138).
+
+- Report missing Moodle file destinations by source (#138).
+
+- Count file references across all saved Moodle course pages in the local audit (#138).
+
+- Preserve Moodle HTML assignment submissions as private downloads (#138).
+
+- Recognize and validate Word exports linked from Moodle Google Docs activities (#138).
+
+- Accept legacy Google Docs file previews as private Moodle asset sources (#138).
+
+- Include images referenced only in Moodle quiz reviews in file registration and coverage checks (#138).
+
+- Render saved quiz-review images from the private local Moodle library (#138).
+
+- Check saved Moodle file integrity before serving local downloads (#138).
+
+- Publish verified Moodle files directly from private staging to the matching cloud account (#138).
+
+- Allow exact Drive viewer links from owned Moodle activities in the cloud asset importer (#138).
+
+- Include linked assignment and other activity attachments in the Moodle file coverage audit (#138).
+
+- Report missing Moodle file destinations separately from ordinary activity links (#138).
+
+- Support owned Moodle Drive resource links with the standard sharing parameter in local imports (#138).
+
+- Restore saved Moodle course and activity deep links across sign-in (#138).
+
+- Preserve saved Moodle course search terms through sign-in (#138).
+
+- Add a hosted-agent read for upcoming personal Moodle calendar events (#138).
+
+- Add searchable signed-in Moodle course categories and semester filters (#138).
+
 - Export private Moodle calendar events for a selected day or month as an iCalendar file (#138).
 
 - Add private personal events to the Moodle calendar (#138).
@@ -1490,6 +1534,18 @@
 - moved the research-driven AI assistant into a floating drawer so it does not disrupt the cloned homepage layout
 
 ## Unreleased — Issue #104
+
+- Preserve Moodle originals up to 150 MB using existing private storage parts (#138).
+
+- Preserve imported Moodle HTML discussion attachments as private binary downloads (#138).
+
+- Preview published Google Slides from imported Moodle materials on request (#138).
+
+- Play privately stored Moodle quiz introduction recordings inline (#138).
+
+- Report missing Moodle file destinations by source (#138).
+
+- Count file references across all saved Moodle course pages in the local audit (#138).
 - Automatic authenticated API tools and reviewed actions; local only, hosted migration unapplied.
 
 ## Local privacy repair — Issue #105
@@ -1503,6 +1559,18 @@
 
 ## Unreleased — unified discovery
 
+- Preserve Moodle originals up to 150 MB using existing private storage parts (#138).
+
+- Preserve imported Moodle HTML discussion attachments as private binary downloads (#138).
+
+- Preview published Google Slides from imported Moodle materials on request (#138).
+
+- Play privately stored Moodle quiz introduction recordings inline (#138).
+
+- Report missing Moodle file destinations by source (#138).
+
+- Count file references across all saved Moodle course pages in the local audit (#138).
+
 - Local unified website/API discovery with hybrid retrieval, LangGraph adaptive tools, source-following and independent verification (Issue108); no deployment.
 
 ## Local alternate grade-source recovery — Issue #109
@@ -1512,3 +1580,143 @@
 ## Production deployment verified — 2026-11-27 (Issue #117)
 GitHub PR #118 merged as 9f939e001df2bc9d75f31d065df5e2fbc335610c. Vercel production deployment dpl_ASgfRFjjmkRUvnuAj74Dbu4WQMxT is READY; stu.best/release.json matches that exact revision. Main Quality run45876039810 and candidate run45875106948 passed. Five public routes returned200; anonymous private assistant/data requests returned401 and guest grades requested sign-in without records. Signed-in Codex browser verified immediate receipt, sequential queued contextual follow-up, private conversation persistence, and two memory snapshots across new chat/reload.
 Remaining acceptance limitation: historical recall question returned an unnecessarily broad current account-profile response instead of recalling the earlier confirmation. Memory storage is verified; useful historical recall is NOT fully accepted. Track correction under #115; #117 remains open for this acceptance gap. The local47course Moodle SQLite import is not deployed or migrated. No steering implemented.
+
+- Verified the 30-page Operating Systems PDF in private local storage (refs #138).
+
+- Registered the shared Operating Systems PDF in private local database staging (refs #138).
+
+- Added SQLite Moodle course file downloads for local development (refs #138).
+
+- Return HTTP 400 for malformed local Moodle file selectors (refs #138).
+
+- Resolve imported Moodle activity links outside the course overview batch (refs #138).
+
+- Verified ten Artificial Intelligence Moodle resource destinations in private local staging (refs #138).
+
+- Added the verified Artificial Intelligence activity outline to private local staging (refs #138).
+
+- Verified five Artificial Intelligence assignment status records in private local staging (refs #138).
+
+- Verified ten further Moodle assignment status views in private local staging (refs #138).
+
+- Verified the status of all 32 visible Artificial Intelligence assignments in private local staging (refs #138).
+
+- Verified local records for all 46 listed Artificial Intelligence activity routes (refs #138).
+
+- Added a read-only Moodle coverage audit for local staging databases (refs #138).
+
+- Verified the Operating Systems course outline and forum views in private local staging (refs #138).
+
+- Verified Information Ethics course outline and 13 resource destinations in private local staging (refs #138).
+
+- Verified all 19 listed Information Ethics activity routes in private local staging (refs #138).
+
+- Verified the internship and practical project Moodle outlines and forum views (refs #138).
+
+- Verified private grade reports for five staged Moodle courses (refs #138).
+
+- Verified the signed-in Moodle grade overview inventory against local staging (refs #138).
+
+- Compare staged Moodle courses, outlines and grades against an optional private inventory (refs #138).
+
+- Reconciled the existing private Moodle capture with the 47-course inventory (refs #138).
+
+- Audit Moodle URL destinations separately from saved activity pages (refs #138).
+
+- Verified four newest-term course outlines and 31 activity listings in local Moodle staging (refs #138).
+
+- Verified eight newer-term Moodle resource destinations in private local staging (refs #138).
+
+- Verified nine Internet Marketing Moodle resource destinations (refs #138).
+
+- Verified four Internet Marketing assignment statuses in private local staging (refs #138).
+
+- Verified visible cutoff notes for ten unlinked Moodle assignments (refs #138).
+
+- Include visible unlinked Moodle assignments in assignment reads (refs #138).
+
+- Document unlinked Moodle assignment results in the assistant API catalog (refs #138).
+
+- Verified local Postgres owner isolation for unlinked Moodle assignments (refs #138).
+
+- Verified four newest-term Moodle grade reports in private local staging (refs #138).
+
+- Verified local Moodle seed compatibility and quantified overlapping capture records (refs #138).
+
+- Report local Moodle binary coverage separately from destination links (refs #138).
+
+- Verified the original Internship V syllabus in private local file storage (refs #138).
+
+- Register verified Moodle downloads directly in local SQLite without cloud requests (refs #138).
+
+- Verified the original Website Database Design Week 1 PDF in private local staging (refs #138).
+
+- Verified five additional Website Database Design PDFs in private SQLite (refs #138).
+
+- Verified the Moodle-linked Website Database Design teaching folder inventory (refs #138).
+
+- Verified three original Moodle teaching-folder PDFs in private SQLite (refs #138).
+
+- Verified the nested Website Database Design teaching asset inventory locally (refs #138).
+
+- Verified the Moodle-linked original teaching archive destination (refs #138).
+
+- Verified two original Moodle SQL teaching attachments in private SQLite (refs #138).
+
+- Verified two original Moodle teaching images in private SQLite (refs #138).
+
+- Verified the SEO Basics Moodle PowerPoint file in private SQLite (refs #138).
+
+- Verified four additional Moodle Internet Marketing PowerPoint files (refs #138).
+
+- Verified original PowerPoint coverage for all nine Internet Marketing resource activities (refs #138).
+
+- Require hosted Postgres for the Moodle library in deployed environments (refs #138).
+
+- Verify the packaged hosted Moodle tool uses Postgres and rejects missing configuration (refs #138).
+
+- Limit hosted Moodle attachment tool results to student-facing metadata (refs #138).
+
+- Verified the historical E-Commerce Moodle outline in private local staging (refs #138).
+
+- Verified sixteen historical E-Commerce presentation destinations locally (refs #138).
+
+- Verified six E-Commerce reflection assignment details in private local staging (refs #138).
+
+- Verified eleven further E-Commerce Moodle reflection records in private staging (refs #138).
+
+- Verified local records for all 47 listed E-Commerce Moodle activities (refs #138).
+
+- Verified the E-Commerce Moodle grade report in private local staging (refs #138).
+
+- Verified four E-Commerce Moodle presentation PDFs in private local storage (refs #138).
+
+- Verified three more E-Commerce Moodle PDF originals (refs #138).
+
+- Verified four later E-Commerce Moodle PDF originals in private local storage (refs #138).
+
+- Verified original PDF coverage for all sixteen E-Commerce presentation activities (refs #138).
+
+- Verified the ERP midterm detail and all three original files in private local staging (refs #138).
+
+- Verified ERP outline navigation and local midterm discovery (refs #138).
+
+- Verified thirteen historical ERP Moodle teaching resource destinations locally (refs #138).
+
+- Verified local activity records for all 30 listed ERP Moodle activities (refs #138).
+
+- Verified the ERP Moodle grade report in private local staging (refs #138).
+
+- Verified four ERP teaching PDFs in private local storage (refs #138).
+
+- Verified four more ERP Moodle teaching PDFs in private storage (refs #138).
+
+- Verified original file coverage for all thirteen ERP Moodle teaching resources (refs #138).
+
+- Verify staged Moodle original file integrity during the production seed preflight (refs #138).
+
+- Verified three Information Ethics Moodle lecture presentations in private SQLite (refs #138).
+
+- Verified remaining Information Ethics Moodle slide decks in private SQLite (refs #138).
+
+- Verified file coverage for all thirteen Information Ethics Moodle resource activities (refs #138).

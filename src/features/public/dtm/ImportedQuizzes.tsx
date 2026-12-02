@@ -27,7 +27,7 @@ export function ImportedQuizzes({userId,courseId,t}:{userId:string;courseId?:str
       <tbody>{quizzes.map((row,index)=><tr key={row.sourceUrl??row.courseId+':'+index}>
        <th scope="row">
         {row.url?<Link to={row.url}>{row.title}</Link>
-         :row.sourceUrl?<a href={row.sourceUrl} target="_blank" rel="noopener noreferrer">{row.title}</a>:row.title}
+         :row.sourceUrl?<a href={row.sourceUrl} target="_blank" rel="noopener noreferrer">{row.title}</a>:row.outlineUrl?<Link to={row.outlineUrl}>{row.title}</Link>:row.title}
         {row.reviewUrl&&<div className="mt-1"><Link to={row.reviewUrl}>{t('查看已完成作答','Review completed attempt')}</Link></div>}
        </th>
        {!courseId&&<td><Link to={'/dtm/course/import-'+row.courseId+'/quizzes'}>{row.courseTitle}</Link><div>{termLabel(row.term,t)}</div></td>}

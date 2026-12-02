@@ -18,7 +18,7 @@ async function sourceFiles(directory){
 }
 for(const directory of ['api','server','src','tools/evaluation-lab','tests/evaluation'])await sourceFiles(directory);
 const originalFetch=globalThis.fetch;
-const environmentKeys=['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY'];
+const environmentKeys=['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY','VERCEL_ENV','MOODLE_LIBRARY_BACKEND','LOCAL_DTM_DATABASE'];
 const originalEnvironment=Object.fromEntries(environmentKeys.map(key=>[key,process.env[key]]));
 try{
   await writeFile(path.join(temporary,'package.json'),'{"type":"module"}\n');
@@ -68,8 +68,38 @@ try{
   const toolDenied=await apiTools.invokeApplicationApi({user:{id:'00000000-0000-4000-8000-000000000001'},token:'packaging-denied-token'},
     {operationId:'affairs-data.get',query:{scope:'student-profile'}},{deadline:Date.now()+5000});
   assert.equal(toolDenied.status,401);assert.equal(toolDenied.ok,false);
+  process.env.VERCEL_ENV='production';
+  process.env.MOODLE_LIBRARY_BACKEND='postgres';
+  process.env.LOCAL_DTM_DATABASE=path.join(temporary,'must-not-be-opened.sqlite');
+  const fixtureToken='moodle-fixture'.repeat(3);
+  globalThis.fetch=async(target,init)=>{
+    const url=String(target);
+    if(url==='https://xiftudmvxphxcjtmfmib.supabase.co/rest/v1/rpc/read_moodle_library'){
+      assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+fixtureToken);
+      assert.deepEqual(JSON.parse(init.body),{p_view:'assignments',p_course:'12',p_page:null,p_terms:[]});
+      return Response.json({courses:[{id:'12',title:'Fixture course',term:'fixture term'}],grades:[],
+        activities:[{courseId:'12',title:'Fixture assignment',sourceKey:null,availability:'Visible cutoff',payload:null}]});
+    }
+    if(url.startsWith('https://xiftudmvxphxcjtmfmib.supabase.co/rest/v1/moodle_library_assets?')){
+      assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+fixtureToken);
+      return Response.json([{filename:'Lesson.pdf',byte_size:128,storage_path:'private-object-marker',source_url:'https://example.invalid/private-file'}]);
+    }
+    return previousFixtureFetch(target,init);
+  };
+  const moodleAccount={user:{id:'00000000-0000-4000-8000-000000000001'},token:fixtureToken};
+  const toolRequest={operationId:'affairs-data.get',query:{scope:'dtm-library',view:'assignments',course_id:'12'}};
+  const moodle=await apiTools.invokeApplicationApi(moodleAccount,toolRequest,{deadline:Date.now()+5000});
+  assert.equal(moodle.status,200,JSON.stringify(moodle));
+  assert.match(JSON.stringify(moodle),/Visible cutoff/u);
+  assert.match(JSON.stringify(moodle),/"status":"unknown"/u);
+  const moodleFiles=await apiTools.invokeApplicationApi(moodleAccount,{...toolRequest,query:{...toolRequest.query,view:'assets'}},{deadline:Date.now()+5000});
+  assert.equal(moodleFiles.status,200,JSON.stringify(moodleFiles));
+  assert.deepEqual(moodleFiles.data,{assets:[{filename:'Lesson.pdf',byte_size:128,courseUrl:'/dtm/course/import-12'}]});
+  delete process.env.MOODLE_LIBRARY_BACKEND;
+  const unavailable=await apiTools.invokeApplicationApi(moodleAccount,toolRequest,{deadline:Date.now()+5000});
+  assert.equal(unavailable.status,503);
   console.log(JSON.stringify({compiledApiImport:true,sourceTypeScriptAbsent:true,publicAndAccountHandlersLinked:true,
-    authenticatedHostedAccountDispatch:true,applicationApiHandlersLinked:true,applicationApiDenied:true,unauthenticatedDenied:true,providerCalls:0,fixtureRequests:observed.length}));
+    authenticatedHostedAccountDispatch:true,applicationApiHandlersLinked:true,applicationApiDenied:true,hostedMoodlePostgresOnly:true,unauthenticatedDenied:true,providerCalls:0,fixtureRequests:observed.length}));
 }finally{
   globalThis.fetch=originalFetch;
   for(const key of environmentKeys){if(originalEnvironment[key]===undefined)delete process.env[key];else process.env[key]=originalEnvironment[key];}

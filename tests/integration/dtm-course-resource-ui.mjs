@@ -41,7 +41,7 @@ async function releaseManifest(base,revision,fetcher){
 async function compiledEntry(base,fetcher){
   const html=await publicText(base+'/dtm',262144,fetcher);
   assert.ok(!html.includes('/@vite/client')&&!html.includes('src="/src/'),'Compiled public shell required');
-  const entries=[...html.matchAll(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["'](\/assets\/index-[\w-]+\.js)["'][^>]*>/g)].map(match=>match[1]);
+  const entries=[...html.matchAll(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["'](\/assets\/(?:index|main)-[\w-]+\.js)["'][^>]*>/g)].map(match=>match[1]);
   assert.equal(entries.length,1,'Exactly one compiled module entry required');return entries[0];
 }
 const {origin,production,expectedRevision}=target(process.env.PUBLIC_SITE_ORIGIN||'http://127.0.0.1:5184',process.env.EXPECTED_RELEASE_REVISION);
@@ -109,10 +109,12 @@ async function fixture({signedIn=true}={}){
     if(request.method()!=='GET'||url.origin!==base)return deny();
     if(url.pathname==='/@vite/client'||url.pathname.startsWith('/src/'))return deny('Compiled preview required');
     if(!url.pathname.startsWith('/api/'))return route.continue();
+    if(url.pathname==='/api/research-assistant'&&url.search==='?options=1')return route.fulfill({json:{enabled:false}});
     try{
       const userId=caller(request);if(url.pathname==='/api/affairs-conversations'){keys(url.searchParams,[]);return route.fulfill({json:{conversations:[]}});}
       if(url.pathname!=='/api/affairs-data')return deny('Unknown API');
       const scope=url.searchParams.get('scope');evidence.apiReads.push({scope:scope||'snapshot',caller:userId===userA.id?'A':'B'});
+      if(scope==='dtm-library'){keys(url.searchParams,['scope']);return route.fulfill({json:{enabled:true,courses:[],pages:[],counts:{pages:0,activities:0,gradeRows:0}}});}
       if(scope===null){keys(url.searchParams,[]);if(state.snapshotMode==='error')return route.fulfill({status:503,json:{error:'Synthetic broader snapshot unavailable'}});const data=snapshot(userId);if(state.snapshotMode==='omit-course')data.dtm.courses=[];return route.fulfill({json:data});}
       if(scope==='dtm-course-content'){keys(url.searchParams,['scope','course_id']);assert.equal(url.searchParams.get('course_id'),courseFor(userId).id);return route.fulfill({json:contentData(userId)});}
       if(scope==='dtm-course-content-assignment'){
@@ -139,7 +141,7 @@ async function fixture({signedIn=true}={}){
   await ctx.route('https://*.supabase.co/**',route=>{const request=route.request(),url=new URL(request.url());if(request.method()==='GET'&&url.pathname==='/auth/v1/user'&&!url.search)return route.fulfill({json:users.get(caller(request))});evidence.blockedRequests.push({method:request.method(),origin:url.origin,path:url.pathname});return route.abort('blockedbyclient');});
   await ctx.addInitScript(()=>{if(window.top===window&&['http:','https:'].includes(location.protocol))localStorage.setItem('stu-dtm-language','zh');});
   await ctx.routeWebSocket('**/*',socket=>{evidence.blockedRequests.push({method:'WEBSOCKET'});socket.close();});
-  ctx.on('page',page=>{page.on('pageerror',error=>evidence.pageErrors.push(error.message));page.on('response',response=>{const path=new URL(response.url()).pathname;if(/^\/assets\/index-[\w-]+\.js$/.test(path)&&!evidence.entries.includes(path))evidence.entries.push(path);});});
+  ctx.on('page',page=>{page.on('pageerror',error=>evidence.pageErrors.push(error.message));page.on('response',response=>{const path=new URL(response.url()).pathname;if(/^\/assets\/(?:index|main)-[\w-]+\.js$/.test(path)&&!evidence.entries.includes(path))evidence.entries.push(path);});});
   return {ctx,state};
 }
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));});}

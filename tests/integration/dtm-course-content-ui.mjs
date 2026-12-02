@@ -40,7 +40,7 @@ async function releaseManifest(base,revision,fetcher){
 async function compiledEntry(base,fetcher){
   const html=await publicText(base+'/dtm',262144,fetcher);
   assert.ok(!html.includes('/@vite/client')&&!html.includes('src="/src/'),'Compiled public shell required');
-  const entries=[...html.matchAll(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["'](\/assets\/index-[\w-]+\.js)["'][^>]*>/g)].map(match=>match[1]);
+  const entries=[...html.matchAll(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["'](\/assets\/(?:index|main)-[\w-]+\.js)["'][^>]*>/g)].map(match=>match[1]);
   assert.equal(entries.length,1,'Exactly one compiled module entry required');return entries[0];
 }
 const {origin,production,expectedRevision}=target(process.env.PUBLIC_SITE_ORIGIN||'http://127.0.0.1:5184',process.env.EXPECTED_RELEASE_REVISION);
@@ -94,6 +94,8 @@ if(process.argv.includes('--self-test')){
   const entry='/assets/index-synthetic.js',shell='<script type="module" crossorigin src="'+entry+'"></script>';
   assert.equal(await compiledEntry('https://stu.best',async(url,options)=>{checkRequest(url,options,'/dtm');return new Response(shell);}),entry);guardContracts++;
   for(const html of ['',shell+shell,shell+'<script src="/@vite/client"></script>','<script type="module" src="https://other.invalid/assets/index-x.js"></script>']){await assert.rejects(()=>compiledEntry('https://stu.best',async()=>new Response(html)));guardContracts++;}
+  const currentEntry=entry.replace("index-","main-");
+  assert.equal(await compiledEntry("https://stu.best",async()=>new Response(shell.replace(entry,currentEntry))),currentEntry);guardContracts++;
   const afterEntry=await compiledEntry('https://stu.best',async()=>new Response(shell.replace('synthetic','changed')));assert.throws(()=>assert.equal(afterEntry,entry));guardContracts++;
   console.log(JSON.stringify({status:'ok',fixtureContracts:7,productionGuardContracts:guardContracts,browserConnections:0,networkCalls:0}));process.exit(0);
 }
@@ -111,13 +113,15 @@ async function fixture({paged=false}={}){
     if(url.origin!==base||request.method()!=='GET')return deny();
     if(url.pathname==='/@vite/client'||url.pathname.startsWith('/src/'))return deny('Compiled preview required');
     if(!url.pathname.startsWith('/api/'))return route.continue();
+    if(url.pathname==='/api/research-assistant'&&url.search==='?options=1')return route.fulfill({json:{enabled:false}});
     try{
       const userId=caller(request);if(url.pathname==='/api/affairs-conversations'){keys(url.searchParams,[]);return route.fulfill({json:{conversations:[]}});}
       if(url.pathname!=='/api/affairs-data')return deny('Unknown API');
       const scope=url.searchParams.get('scope');evidence.apiReads.push({scope:scope||'snapshot',caller:userId===userA.id?'A':'B',cursor:url.searchParams.get('after_id')});
+      if(scope==='dtm-library'){keys(url.searchParams,['scope']);return route.fulfill({json:{enabled:true,courses:[],pages:[],counts:{pages:0,activities:0,gradeRows:0}}});}
       if(scope===null){keys(url.searchParams,[]);return route.fulfill({json:snapshot(userId)});}
       if(scope==='dtm-course-content'){
-        const afterId=url.searchParams.get('after_id'),afterKind=url.searchParams.get('after_kind');keys(url.searchParams,afterId?['scope','course_id','after_kind','after_id']:['scope','course_id']);assert.equal(url.searchParams.get('course_id'),courseFor(userId).id);assert.equal(Boolean(afterId),Boolean(afterKind));
+        const afterId=url.searchParams.get('after_id'),afterKind=url.searchParams.get('after_kind');keys(url.searchParams,afterId?['scope','course_id','after_kind','after_id']:['scope','course_id']);if(url.searchParams.get('course_id')!==courseFor(userId).id)return route.fulfill({status:404,json:{error:'Course unavailable'}});assert.equal(Boolean(afterId),Boolean(afterKind));
         if(state.mode==='error'||afterId&&state.failLater)return route.fulfill({status:503,json:{error:'Synthetic unavailable'}});
         const body=pageData(userId,state,afterId?{kind:afterKind,id:afterId}:undefined);
         if(state.hold){state.heldReads++;await new Promise(done=>state.held.push(done));}
@@ -126,6 +130,17 @@ async function fixture({paged=false}={}){
       if(scope==='dtm-course-content-assignment'){
         keys(url.searchParams,['scope','course_id','assignment_id']);assert.equal(url.searchParams.get('course_id'),courseFor(userId).id);
         return route.fulfill({json:assignmentData(userId,url.searchParams.get('assignment_id'))});
+      }
+      if(scope==='dtm-course-resource'){
+        keys(url.searchParams,['scope','course_id','material_id']);
+        assert.equal(userId,userA.id);
+        assert.equal(url.searchParams.get('course_id'),course.id);
+        const row=material(7);
+        assert.equal(url.searchParams.get('material_id'),row.id);
+        return route.fulfill({json:{course:{...courseFor(userId),sourceMode:'personal'},material:{
+          id:row.id,userId,courseId:course.id,title:row.title,kind:row.materialKind,summary:row.summary,
+          position:row.position,sourceMode:row.sourceMode,sourceUrl:row.sourceUrl,targetUrl:null,
+        }}});
       }
       if(scope==='dtm-submission'){
         keys(url.searchParams,['scope','assignment_id']);const id=url.searchParams.get('assignment_id'),row=assignmentData(userId,id).assignment;
@@ -138,7 +153,7 @@ async function fixture({paged=false}={}){
   await ctx.route('https://*.supabase.co/**',route=>{const request=route.request(),url=new URL(request.url());if(request.method()==='GET'&&url.pathname==='/auth/v1/user'&&!url.search)return route.fulfill({json:users.get(caller(request))});evidence.blockedRequests.push({method:request.method(),origin:url.origin,path:url.pathname});return route.abort('blockedbyclient');});
   await ctx.addInitScript(()=>{if(window.top===window&&['http:','https:'].includes(location.protocol))localStorage.setItem('stu-dtm-language','zh');});
   await ctx.routeWebSocket('**/*',socket=>{evidence.blockedRequests.push({method:'WEBSOCKET'});socket.close();});
-  ctx.on('page',page=>{page.on('pageerror',error=>evidence.pageErrors.push(error.message));page.on('response',response=>{const path=new URL(response.url()).pathname;if(/^\/assets\/index-[\w-]+\.js$/.test(path)&&!evidence.entries.includes(path))evidence.entries.push(path);});});
+  ctx.on('page',page=>{page.on('pageerror',error=>evidence.pageErrors.push(error.message));page.on('response',response=>{const path=new URL(response.url()).pathname;if(/^\/assets\/(?:index|main)-[\w-]+\.js$/.test(path)&&!evidence.entries.includes(path))evidence.entries.push(path);});});
   return {ctx,state};
 }
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));});}
@@ -172,7 +187,13 @@ try{
   state.deleted=['assignment:'+uuid('a',3)];await page.reload();await page.locator('.dtm-course-section').first().waitFor();assert.deepEqual(await sectionOrder(page,0),[1,5,4,2,6].map(n=>'assignment-'+uuid('a',n)));assert.equal(await page.locator('#assignment-'+uuid('a',3)).count(),0);assert.equal(await page.locator('.dtm-course-activity').count(),13);
   assert.equal(pageData(userA.id,state).unavailableReferenceCount,2);state.deleted=[];
   evidence.checks.push('refresh after synthetic activity deletion omits stale placement without hiding remaining records');
-  evidence.stage='activity navigation';await page.locator('#material-'+uuid('d',7)+' button').click();const materialDialog=page.getByRole('dialog',{name:material(7).title,exact:true});await materialDialog.getByText(material(7).summary,{exact:true}).waitFor();await settle(page);await page.keyboard.press('Escape');await materialDialog.waitFor({state:'hidden'});
+  evidence.stage='activity navigation';
+  await page.locator('#material-'+uuid('d',7)+' button').click();
+  await page.waitForURL(base+path+'/material/'+uuid('d',7));
+  await page.locator('.dtm-course-resource').getByRole('heading',{name:material(7).title,exact:true}).waitFor();
+  assert.ok(evidence.apiReads.some(row=>row.scope==='dtm-course-resource'));
+  await page.goBack();
+  await page.locator('.dtm-course-section').first().waitFor();
   await page.locator('#assignment-'+uuid('a',7)+' button').click();await page.waitForURL(base+path+'/assignment/'+uuid('a',7));await page.getByRole('table',{name:'作業繳交狀態',exact:true}).waitFor();
   assert.ok(evidence.apiReads.some(row=>row.scope==='dtm-course-content-assignment'));assert.ok(evidence.apiReads.some(row=>row.scope==='dtm-submission'));assert.equal(snapshot(userA.id).assignments.length,0);
   evidence.checks.push('assignment in quiz section uses exact assignment lookup and existing submission view; material opens local detail');
@@ -180,7 +201,7 @@ try{
   for(const mode of ['error','foreign']){state.mode=mode;await page.goto(base+path);await page.getByRole('alert').waitFor();assert.equal(await page.getByText('FOREIGN_SENTINEL',{exact:true}).count(),0);state.mode='saved';await retry(page);await page.locator('.dtm-course-section').first().waitFor();await assertSaved(page);}
   state.mode='empty';await loaded(page,path);assert.deepEqual(await page.locator('.dtm-course-section > h3').allTextContents(),sectionTitles);assert.equal(await page.locator('.dtm-course-activity').count(),0);
   evidence.checks.push('successful null/default/empty distinguished from unavailable/foreign responses; retry restores saved placement');
-  evidence.stage='account reset';state.mode='saved';state.hold=true;await page.goto(base+path);await until(()=>state.heldReads>0);await changeUser(page,userB);await page.getByRole('heading',{name:'找不到課程或頁面',exact:true}).waitFor();state.hold=false;state.held.splice(0).forEach(done=>done());await settle(page);assert.equal(await page.locator('.dtm-course-activity').count(),0);
+  evidence.stage='account reset';state.mode='saved';state.hold=true;await page.goto(base+path);await until(()=>state.heldReads>0);await changeUser(page,userB);await page.getByRole('alert').filter({hasText:'無法載入課程'}).waitFor();state.hold=false;state.held.splice(0).forEach(done=>done());await settle(page);assert.equal(await page.locator('.dtm-course-activity').count(),0);
   await loaded(page,'/dtm/course/'+courseFor(userB.id).id);assert.deepEqual(await sectionOrder(page,0),['assignment-'+uuid('b',1)]);assert.equal(await page.getByText(assignment(1).title,{exact:true}).count(),0);await changeUser(page,null);await page.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();assert.equal(await page.locator('.dtm-course-content').count(),0);
   evidence.checks.push('account switch aborts pending inventory, ignores late A page and clears data on signout');
   evidence.stage='consistent paging';const paged=await fixture({paged:true}),many=await paged.ctx.newPage();diagnosticPage=many;

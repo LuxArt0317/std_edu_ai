@@ -5,7 +5,7 @@ const dtm='/dtm';
 const legacyDtm='/school-sites/dtm.stu.edu.tw';
 const legacyElearning='/school-sites/elearning.stu.edu.tw';
 const controls=/[\u0000-\u0020\u007f-\u009f\u2028\u2029\ud800-\udfff]/u;
-const dtmHomePaths=[dtm,dtm+'/dashboard',dtm+'/my',dtm+'/assignments',dtm+'/grades',dtm+'/preferences',dtm+'/notifications',dtm+'/profile',dtm+'/messages',dtm+'/calendar',dtm+'/calendar/view.php'];
+const dtmHomePaths=[dtm,dtm+'/dashboard',dtm+'/my',dtm+'/assignments',dtm+'/grades',dtm+'/preferences',dtm+'/notifications',dtm+'/profile',dtm+'/messages',dtm+'/calendar',dtm+'/calendar/view.php',dtm+'/courses'];
 const elearningHomePaths=[elearningPath,elearningPath+'/categories',elearningPath+'/my-courses'];
 const dtmView=/^\/dtm\/course\/[A-Za-z0-9-]{1,72}(?:\/(?:materials|meetings|assignments|grades(?:\/overview)?|material\/[A-Za-z0-9-]{1,72}|assignment\/[A-Za-z0-9-]{1,72}(?:\/edit)?))?$/u;
 const elearningView=/^\/elearning\/(?:notice\/([1-9]\d{0,9})|course\/([1-9]\d{0,9})(?:\/activity\/([1-9]\d{0,9}))?)$/u;
@@ -21,6 +21,32 @@ const entryKinds=new Map([
   [legacyDtm,'dtm-legacy-home'],
 ]);
 
+export function dtmCourseSearchQuery(search){
+  const value=onlySelector(search,'search')?.trim();
+  return value&&value.length<=160&&!/[\p{Cc}\p{Cf}]/u.test(value)?value:'';
+}
+
+export function dtmCatalogSearchPath(query){
+  return dtm+'/courses'+(query?'?'+new URLSearchParams({search:query}):'');
+}
+
+export function dtmImportedCourseReturn(path,search){
+  const direct=/^\/dtm\/course\/import-(\d{1,12})$/u.exec(path);
+  if(path==='/dtm/course/view.php'){
+    const id=onlySelector(search,'id');
+    return /^\d{1,12}$/u.test(id??'')?dtm+'/course/import-'+id:null;
+  }
+  if(!direct)return null;
+  const source=onlySelector(search,'source');
+  const activity=/^\/mod\/(?:assign|url|page|resource|folder|quiz|forum|workshop)\/view\.php\?id=\d{1,12}$/u;
+  const discussion=/^\/mod\/forum\/discuss\.php\?d=\d{1,12}$/u;
+  const outline=source==='/course/view.php?id='+direct[1];
+  if(!source||!(outline||activity.test(source)||discussion.test(source)))return path;
+  const selectors=new URLSearchParams({source});
+  if(source.startsWith('/mod/quiz/')&&onlySelector(search,'review')==='1')selectors.set('review','1');
+  return path+'?'+selectors;
+}
+
 /** Keep preserved return paths inside a mounted learning page. Both login
  * components and the assistant use this selection. */
 export function learningLoginReturn(platform,value){
@@ -28,7 +54,19 @@ export function learningLoginReturn(platform,value){
   if(typeof value!=='string'||value.length>3100||controls.test(value)||value.includes('\\'))return home;
   const [path,hash,...extra]=value.split('#');
   if(extra.length||hash!==undefined&&!/^[a-z0-9_-]{1,80}$/iu.test(hash))return home;
-  if(platform==='dtm')return dtmHomePaths.includes(path)||dtmView.test(path)?value:home;
+  if(platform==='dtm'){
+    const queryAt=path.indexOf('?');
+    const catalogPath=queryAt===-1?path:path.slice(0,queryAt);
+    const query=queryAt===-1?undefined:path.slice(queryAt+1);
+    if(hash===undefined){
+      const course=dtmImportedCourseReturn(catalogPath,query??'');
+      if(course)return course;
+    }
+    if(hash===undefined&&(catalogPath===dtm+'/courses'||catalogPath===dtm+'/course/search.php')&&query!==undefined)
+      return dtmCatalogSearchPath(dtmCourseSearchQuery(query));
+    if(path==='/dtm/course/index.php'||path==='/dtm/course/search.php')return dtm+'/courses';
+    return dtmHomePaths.includes(path)||dtmView.test(path)||/^\/dtm\/courses\/category\/\d{1,6}$/u.test(path)?value:home;
+  }
   const catalog=elearningCatalogPageRoute(path);
   if(catalog&&path.startsWith(elearningPath+'/')&&!(hash&&path.includes('?')))return catalog.path+(hash?'#'+hash:'');
   const matched=elearningView.exec(path);

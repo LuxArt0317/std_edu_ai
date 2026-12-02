@@ -91,3 +91,21 @@ outside the repository.
 Original PowerPoint files linked through a Drive preview use the same
 PowerPoint package checks as Slides exports and the same private download
 control. Pass the exact saved Drive preview URL and the original file.
+
+Run `LOCAL_DTM_DATABASE=/absolute/private/moodle.sqlite node scripts/audit-local-moodle-coverage.mjs` for read-only counts by activity type. Add `--list-missing` to include course IDs and source paths for missing pages and outlines. Counts describe the saved inventory. Verify source coverage and attachment contents separately.
+
+Set `LOCAL_DTM_INVENTORY=/absolute/private/inventory.json` to compare course metadata, outlines and grade reports against an observed catalog. The file must have a `courseIds` array of unique numeric strings. Missing course IDs are shown only with `--list-missing`.
+
+The URL destination section counts saved activity pages with eligible destination links, saved pages without one, and missing pages. `--list-missing` includes Moodle source keys without printing destination URLs. A saved destination does not verify that the linked content is accessible.
+
+The local files section reports original bytes registered in SQLite and counts URL activities that reference those files. Multiple Moodle activities may point to the same stored file.
+
+Use `LOCAL_DTM_DATABASE=/absolute/private/moodle.sqlite node scripts/publish-moodle-asset.mjs --local COURSE_ID PAGE_URL DESTINATION_URL /absolute/download` to register bytes in an initialized SQLite library. The destination must match the saved owned activity. Repeating the same import verifies its digest, and a different file at the same destination is rejected. Local mode makes no cloud requests.
+
+Seed preflight reports `verifiedLocalAssets` after checking owner, size, activity links and SHA-256 for every staged binary. The seed command transfers database rows only. Publish originals separately through the private asset workflow.
+
+Moodle HTML imports require an exact assignment submission download or discussion attachment link. The app serves them as private binary downloads.
+
+The local Moodle coverage audit includes file references from all saved course pages. Use `--list-missing` for the affected page list.
+
+The Moodle coverage audit reports missing destinations by source, including published presentation embeds.

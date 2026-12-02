@@ -37,9 +37,7 @@ The local capture contains course outlines and grade reports, four assignment de
 
 An activity with a captured outline link has an exact local activity route even if its detail page was not imported. The route offers the original university link only when it matches an activity in the signed-in owner’s course outline.
 
-Production reads owner snapshots from the private Supabase Storage bucket `private-moodle-captures` using the server-only service credential. The account ID comes from the verified School Affairs session. The runtime downloads a bounded snapshot into a request-specific temporary directory, opens it read-only, and removes it after the query. No local disk is needed to retain production data.
-
-Operators can publish an authorized, single-owner SQLite capture with `scripts/publish-moodle-capture.mjs`. Set `MOODLE_CAPTURE_PROJECT_REF` and provide the matching project URL and server credential through a protected environment. The script verifies the owner against the target project, uses SQLite backup, confirms private storage and byte-for-byte readback, and refuses to overwrite a different existing snapshot.
+Hosted Moodle reads require `MOODLE_LIBRARY_BACKEND=postgres`. The API reads owner-scoped Supabase Postgres rows using the verified School Affairs session, and original files use the private asset bucket. Hosted deployments without the Postgres setting report the library as unavailable. SQLite is reserved for local import and development. Seed and verify the hosted data before promoting a release.
 
 Use `view=assignments&period=earlier` to read owned earlier terms, sorted newest earlier term first. The newest recognized imported academic term is excluded. Uncaptured submissions remain unknown.
 
@@ -106,3 +104,27 @@ Migration `20261201170000_moodle_large_assets.sql` preserves original private fi
 Migration `20261201180000_moodle_sql_and_jpeg_assets.sql` accepts SQL teaching attachments and JPEG guides from verified Drive preview links. The publisher checks SQL text encoding and JPEG file type. SQL files are served as original downloads with the existing owner-only access control.
 
 The assignment and quiz readers accept an optional YYYY-MM period. They filter on explicit dates in Taipei wall time and paginate matching activity records separately. Existing requests and the earlier-assignment period retain their original pagination. Dates that the source did not record are omitted from the calendar.
+
+In SQLite development mode, the imported course reads saved file metadata from the owner-scoped staging table. Course activity downloads reuse the verified School Affairs session and return the original stored bytes as an attachment. Hosted Moodle storage continues to use its existing private bucket.
+
+Assignment reads include visible Moodle listings without clickable source pages. These retain the literal availability note and unknown submission status. A course-outline cutoff is not treated as a confirmed assignment deadline.
+
+Migration `20261202120000_moodle_asset_size_limit.sql` raises the file limit to 150 MB using the existing 10 MB private parts. Apply it before publishing files above 100 MB.
+
+Use `view=assets&course_id=…&page_key=…` to list saved files referenced by one owned activity. The assistant tool returns that local activity link alongside each file name and size.
+
+File lookup also accepts `q` for a case-insensitive filename substring within the selected course or activity.
+
+Materials search also matches filenames of saved files linked from an activity. Results open the activity and retain existing pagination. Hosted support requires migration `20261202150000_moodle_material_filename_search.sql`.
+
+Unlinked assignment and quiz listings can return an outlineUrl pointing to their entry in the saved course outline. This link does not indicate an available activity detail or recorded status.
+
+Run `node scripts/publish-staged-moodle-assets.mjs` with `LOCAL_DTM_DATABASE` for a private transfer inventory. The default is offline. After the hosted pages exist, the explicit `--apply` option uses the existing staged publisher to verify the destination account and copy each asset. If a transfer stops, rerun it after diagnosing the failed file. The publisher reuses verified storage objects.
+
+The seed command requires `MOODLE_CAPTURE_OWNER_EMAIL` in apply mode and verifies that the deployment project account for the capture UUID has that email. The offline dry run requires no cloud credentials. Use the incremental importer for an initialized account.
+
+For an initialized account, `node scripts/seed-moodle-library.mjs --merge` uses the service-only merge migration. It preserves existing course metadata and skips identical, equally recent or newer pages. It reports merged and skipped page counts. Use the offline dry run to validate the capture first.
+
+Use `--require-files` with the local coverage audit to return a nonzero status when known file references are unresolved. This check covers the captured inventory only.
+
+The default Hosted OpenAI workflow exposes dedicated read tools for materials, activities, assignments, quizzes, and saved files. These tools fix the Moodle library scope and call the existing authenticated API. Other workflows keep their existing tools.
