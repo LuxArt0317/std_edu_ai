@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add opt-in campus guidance search and entry reads to the Hosted OpenAI tool catalog (#218).
+
 - Add dedicated signed-in Moodle material, activity, assignment, quiz, and file tools to the default Hosted OpenAI workflow (#138).
 
 - Preserve Moodle originals up to 150 MB using existing private storage parts (#138).

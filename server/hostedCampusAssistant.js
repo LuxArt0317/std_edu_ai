@@ -1,3 +1,4 @@
+import {searchCampusGuidance,readCampusGuidance} from './campusGuidance.js';
 import {openAssistantMemory} from './assistantMemory.js';
 import {isPublicScholarshipPolicyQuestion} from './publicScholarshipIntent.js';
 import {publicProspectusContext} from './publicProspectusEvidence.js';
@@ -35,6 +36,13 @@ function studentToolData(value){
   });
   return Object.fromEntries(removedRows?fields.filter(([key])=>!/count|total|summary|coverage/i.test(key)):fields);
 }
+
+const guidanceTools = {
+  search_campus_guidance: {input:'query', read:searchCampusGuidance, label:'Searched campus guidance',
+    description:'Find campus procedure questions by topic or wording. Returns candidate IDs and summaries, without the procedure details.'},
+  read_campus_guidance: {input:'id', read:readCampusGuidance, label:'Read campus guidance',
+    description:'Open a campus guidance entry by its ID to retrieve factual steps, source references and direct links.'},
+};
 
 const moodleReads = {
   find_my_moodle_materials: {view:'materials', label:'Moodle materials',
@@ -115,6 +123,10 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
     type:'function',name,description:tool.description,
     parameters:{type:'object',properties:{},required:[],additionalProperties:false},
   });
+  if(account)for(const [name,tool] of Object.entries(guidanceTools))definitions.push({
+    type:'function',name,description:tool.description,
+    parameters:{type:'object',properties:{[tool.input]:{type:'string'}},required:[tool.input],additionalProperties:false},
+  });
   const moodleOperation=operations.find(operation=>operation.id==='affairs-data.get');
   if(moodleOperation)for(const [name,tool] of Object.entries(moodleReads))definitions.push({
     type:'function',name,description:tool.description,
@@ -157,6 +169,15 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
         if(captured)report('hosted-captured-payment-notice','Checked the saved tuition notice',
           'Found a dated capture of an official payment notice.','complete');
         return {...identity,success:true,output:JSON.stringify(result??captured??{status:'unavailable'})};
+      }
+      if(Object.hasOwn(guidanceTools,action.name)){
+        const tool=guidanceTools[action.name];
+        const args=action.arguments??{};
+        if(Object.keys(args).length!==1||!Object.hasOwn(args,tool.input))throw Error('Unexpected guidance arguments');
+        const result=tool.read(args[tool.input]);
+        report('hosted-'+action.name,tool.label,result===null?'Entry unavailable.':'Campus guidance lookup completed.',
+          result===null?'unavailable':'complete');
+        return {...identity,success:true,output:JSON.stringify({data:result})};
       }
       if(action.name==='describe_campus_api'){
         const operation=operations.find(item=>item.id===action.arguments?.operation_id);

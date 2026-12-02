@@ -196,3 +196,38 @@ test('Hosted Moodle file tool submits only exact activity metadata from the Post
   assert.equal(submitted, true);
   assert.equal(result.status, 'answered');
 });
+
+test('Hosted guidance search returns candidates before a chosen entry supplies facts', async () => {
+  const {runHostedCampusAgent} = await import('../../server/hostedCampusAssistant.js');
+  const calls = [
+    {name: 'search_campus_guidance', arguments: {query: 'I will miss two classes tomorrow'}},
+    {name: 'read_campus_guidance', arguments: {id: 'student-leave'}},
+  ];
+  let outputs: unknown[] = [];
+  const result = await runHostedCampusAgent('Where do I report an absence?', {
+    apiKey: 'fixture-only',
+    account: {user: {id: 'fixture-student'}, url: accountOrigin, key: 'fixture', token: fixtureToken},
+    fetchSession: async (target: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(target).endsWith('/events')) {
+        assert.ok(body.events.every((event: {success: boolean}) => event.success));
+        outputs = body.events.map((event: {output: string}) => JSON.parse(event.output).data);
+        return Response.json({});
+      }
+      assert.ok(calls.every(call => body.agent.tools.some((tool: {name: string}) => call.name === tool.name)));
+      return new Response([
+        {type: 'agent.session.requires_action', session: {id: 'fixture-guidance', required_actions: calls.map((call, index) => ({
+          ...call, type: 'function_call', call_id: String(index), turn_id: 'fixture-turn',
+        }))}},
+        {type: 'agent.session.turn.output_text.delta', delta: 'Use Student Leave.'},
+        {type: 'agent.session.turn.completed'},
+      ].map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''));
+    },
+  });
+  assert.equal(result.status, 'answered');
+  assert.deepEqual(outputs[0], [{
+    id: 'student-leave', question: 'How do I file leave for a class or school day?',
+    summary: 'Report an absence from one or more classes or school days.',
+  }]);
+  assert.match(JSON.stringify(outputs[1]), /\/school-affairs\/services\/leave/u);
+});

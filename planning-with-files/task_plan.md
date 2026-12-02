@@ -1779,3 +1779,9 @@ All53question quality goal remains open; this release does not claim full privat
 - [ ] Verify every known Moodle workflow against its source and exercise the student-facing implementation locally.
 - [ ] Register and verify an owner-scoped hosted-agent tool for every new API or database capability. Preserve agent routing and orchestration unless a tool requires a change.
 - [ ] Verify the integrated local result before publishing any remaining changes.
+
+## [Issue #218] Hosted campus guidance pilot
+
+- [x] Register a two-stage guidance search and read for the default Hosted workflow.
+- [x] Verify candidate-only responses, the chosen entry read, and API packaging.
+- [ ] Expand the source catalog after observing agent behavior with the pilot.

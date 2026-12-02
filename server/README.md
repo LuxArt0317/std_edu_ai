@@ -475,3 +475,7 @@ Issue #121: semantic social-conversation routing acknowledges user self-reports 
 Issue #122: shared chat renderer supports source-derived `moodle-courses` views grouped by literal term. Answer subject names are matched to retrieved API rows; displayed marks/links are copied from records, not parsed from prose. The established grade-reader path uses the same adapter after a verified reply. Up to60selected course rows persist in browser and account conversations; other views retain12-row bounds. Full text remains expandable. `remark-gfm` and conservative collapsed-table repair handle Markdown table answers without raw HTML.
 
 Release #123 also applies academic sample exclusion to the direct owned timetable reader after validating all source pages, so alternate answer paths cannot restore the retired seed subjects.
+
+### Hosted campus guidance
+
+The Hosted workflow offers two read-only tools for campus procedures. `search_campus_guidance` returns candidate questions, summaries and IDs from a small English and Chinese keyword index. `read_campus_guidance` returns source-backed facts and links for the chosen ID. The pilot covers class absences, leave history navigation and semester leave guidance. The tools read public guidance and do not consult Evaluation Lab answers or account records.

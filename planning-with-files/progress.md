@@ -736,3 +736,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #138: Compared the 392 staged files against unresolved Google references using canonical file IDs within the active owner. No staged alias can fill an outstanding reference. Full recovery now requires authorized exports, restored source access or replacement files; production promotion remains gated on completeness.
 
 - #138: Added five explicit, read-only Moodle tools to the default Hosted OpenAI workflow. They reuse the verified application API and restrict inputs to the documented selectors for each view. The local hosted fixture, focused API tests and packaging verification passed. No live model, production transfer or deployment was run.
+
+- #218: Added Hosted-only search/read guidance tools. Seven focused tests and packaging passed. A live local Hosted run with a synthetic account searched guidance, used its existing public research tool, read guidance, and returned the Student Leave and Leave History links. A first run with a 26-second test timeout did not finish. No production deployment.
