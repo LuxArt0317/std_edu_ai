@@ -857,3 +857,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #222: Hosted default and page-load settings updated to GPT-6.1 Terra with medium thinking. Production verification follows the GitHub rollout.
 
 - #224 DeepSeek is local-only. Provider authentication needs a valid credential.
+
+- #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.

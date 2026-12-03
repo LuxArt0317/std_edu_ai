@@ -37,10 +37,10 @@ function SchoolAccountAssistant({ embedded = false }: { embedded?: boolean }) {
   const {user,loading} = useAffairsAuth();
   const {pathname} = useLocation();
   if(loading)return null;
-  if(!user)return embedded||pathname==='/campus-assistant'
+  if(!user&&!import.meta.env.DEV)return embedded||pathname==='/campus-assistant'
     ? <p className="mirror-index"><a href="/school-affairs/login?next=%2Fcampus-assistant" target={embedded?'_top':undefined}>Sign in to use the campus assistant</a></p>
     : null;
-  return <PublicAssistant key={user.id} initialOpen={pathname === "/campus-assistant"} embedded={embedded} />;
+  return <PublicAssistant key={user?.id??'guest'} initialOpen={pathname === "/campus-assistant"} embedded={embedded} />;
 }
 function LegacyElearningEntry() {
   const { pathname, search } = useLocation();

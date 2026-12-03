@@ -60,7 +60,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   showLauncher?: boolean;
 }) {
   const {user,loading} = useAffairsAuth();
-  const scope = loading || !user ? null : `account:${user.id}`;
+  const scope = loading ? null : user ? `account:${user.id}` : import.meta.env.DEV ? 'guest' : null;
   const sessions=useAssistantSessions(scope);
   const [open, setOpen] = useState(initialOpen),
     [query, setQuery] = useState(""),
@@ -139,7 +139,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     if(commands.consumeCommand(text))return;
     const attached = options.attached||images;
     const question = text.trim() || (attached.length ? "Please explain the attached image." : "");
-    if (!user || !question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
+    if (!question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
     runningRef.current=true;setClarification('');setAwaitingReply(false);
     const request = ++sequence.current,
       controller = new AbortController();
@@ -158,7 +158,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     const commentary:Array<{id:string;text:string}>=[];
     let currentActivity:AssistantProgress[]=[];
     const updateCommentary=async()=>{
-      if(commentaryBusy||controller.signal.aborted||commentaryController.signal.aborted)return;
+      if(!user||commentaryBusy||controller.signal.aborted||commentaryController.signal.aborted)return;
       commentaryBusy=true;
       try{
         const value=await requestAssistantConversationUpdate(user.id,{
@@ -387,12 +387,12 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-w-[calc(100vw-1.5rem)]">
                 <div className="px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {user?.email || "School Affairs account"}
+                  {user?.email || "Guest · public information only"}
                 </div>
-                <DropdownMenuItem onSelect={()=>void (async()=>{
+                {user?<DropdownMenuItem onSelect={()=>void (async()=>{
                   sequence.current++;pending.current?.abort();pendingAction.current?.abort();queueRef.current=[];setQueued([]);runningRef.current=false;setAwaitingReply(false);setBusy(false);setActionBusy(null);
                   try{await signOutAffairs();}catch(reason){setError(reason instanceof Error?reason.message:'Sign out failed.');}
-                })()}>Sign out</DropdownMenuItem>
+                })()}>Sign out</DropdownMenuItem>:<DropdownMenuItem asChild><a href="/school-affairs/login?next=%2Fcampus-assistant" target={embedded?'_top':undefined}>Sign in</a></DropdownMenuItem>}
                 <DropdownMenuItem variant="destructive"
                   disabled={busy||!!actionBusy||sessions.syncing||sessions.loadingChat||!messages.length}
                   onSelect={()=>void sessions.deleteChat()}>

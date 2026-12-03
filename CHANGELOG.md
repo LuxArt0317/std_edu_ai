@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Restore local guest chat with public web search and no account tools (#224).
+
 - Add local DeepSeek model choices and native web search for campus chat (#224).
 
 - Reset the campus chatbot to GPT-6.1 Terra with medium thinking on every page load (#222).

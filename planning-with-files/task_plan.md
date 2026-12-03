@@ -1817,3 +1817,5 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] #222: Reset the chat UI and Hosted API defaults to Terra medium; verify and deploy the change.
 
 - [x] #224 Local DeepSeek chat adapter and web search.
+
+- #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.
