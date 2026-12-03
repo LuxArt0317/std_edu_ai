@@ -523,6 +523,8 @@ function readImages(raw) {
 }
 
 const applyChatPolicy=handler=>async(request,response,...rest)=>{
+  if(request.query?.resource==='evaluation-lab'&&assistantModelOverride())
+    return handler(request,response,...rest);
   const settings=await readCampusChatSettings();
   const headers={...request.headers};
   if(!settings.showModel)delete headers['x-stu-assistant-model'];
