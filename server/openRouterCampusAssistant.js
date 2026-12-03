@@ -1,15 +1,16 @@
 import {safeWebSource} from './schoolWebSearch.js';
 
 export const openRouterModels=['deepseek/deepseek-v4-pro','deepseek/deepseek-v4.1-flash'];
-export function localOpenRouterModels(){
-  return process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1'&&process.env.OPENROUTER_API_KEY?.trim()
+export function configuredOpenRouterModels(){
+  return (process.env.VERCEL_ENV==='production'||process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1')
+    &&process.env.OPENROUTER_API_KEY?.trim()
     ?openRouterModels:[];
 }
 
 export async function runOpenRouterCampusAgent({agent,input,runAction,report,signal}){
   const {model,reasoning,instructions}=agent;
   const fail=problem=>({problem});
-  if(!localOpenRouterModels().includes(model))return fail('OpenRouter is unavailable in this environment.');
+  if(!configuredOpenRouterModels().includes(model))return fail('OpenRouter is unavailable in this environment.');
   const tools=agent.tools.map(tool=>tool.type==='web_search'?{type:'openrouter:web_search'}:tool);
   const messages=typeof input==='string'?[{role:'user',content:input}]:[...input];
   if(model==='deepseek/deepseek-v4-pro'&&messages.some(item=>
