@@ -523,13 +523,15 @@ function readImages(raw) {
 }
 
 const applyChatPolicy=handler=>async(request,response,...rest)=>{
-  const settings=await readCampusChatSettings();
   if(request.body?.files!==undefined)
     return response.status(400).json({error:'Chat currently accepts image attachments only.'});
-  if(Array.isArray(request.body?.images)&&request.body.images.length&&(!settings.allowAttachments||!settings.allowImages))
+  const hasImages=Array.isArray(request.body?.images)&&request.body.images.length>0;
+  const evaluationOverride=request.query?.resource==='evaluation-lab'&&assistantModelOverride();
+  if(evaluationOverride&&!hasImages)return handler(request,response,...rest);
+  const settings=await readCampusChatSettings();
+  if(hasImages&&(!settings.allowAttachments||!settings.allowImages))
     return response.status(403).json({error:'Image uploads are disabled by the site administrator.'});
-  if(request.query?.resource==='evaluation-lab'&&assistantModelOverride())
-    return handler(request,response,...rest);
+  if(evaluationOverride)return handler(request,response,...rest);
   const headers={...request.headers};
   if(!settings.showModel)delete headers['x-stu-assistant-model'];
   if(!settings.showThinking)delete headers['x-stu-assistant-thinking'];

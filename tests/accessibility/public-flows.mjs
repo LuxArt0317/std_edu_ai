@@ -17,6 +17,10 @@ const places=[{id:"00000000-0000-4000-8000-000000000201",code:"LIB",name_zh:"圖
 function json(route,payload,status=200){return route.fulfill({status,contentType:"application/json",body:JSON.stringify(payload)});}
 async function installPublicFixtures(page){
   let enrolled=false;
+  await page.route("**/api/research-assistant?resource=chat-settings",route=>json(route,{
+    publicChat:false,showModel:true,showThinking:true,model:"gpt-6.1-terra",thinking:"medium",
+    workflow:"openai",allowAttachments:true,allowImages:true,showContextUsage:true,
+  }));
   await page.route("**/api/affairs-assistant",route=>json(route,route.request().postDataJSON()?.question?.includes('STU registrar')
     ? {answer:"The registrar office is listed in the STU directory.\n\n[Registrar office](https://reg.aca.stu.edu.tw/contact/)",status:"answered",citations:[{chunkId:"web:official-contact",claim:"Live web source; not a reviewed knowledge-base document.",title:"Registrar office",sourceName:"STU official website · Live web",url:"https://reg.aca.stu.edu.tw/contact/",locator:null,effectiveAt:null,reviewedAt:null,origin:"web"}],suggestedQuestions:["How do I contact admissions?"],grounding:{source:"web",webSearched:true,officialOnly:true}}
     : {answer:"招生資訊請參閱[校方招生頁面](https://www.stu.edu.tw/)。",status:"answered",citations:[{chunkId:"official-admissions",claim:"Use the official admissions page.",title:"招生資訊",sourceName:"STU official website",url:"https://www.stu.edu.tw/",locator:"招生專區",effectiveAt:"2026-07-01T00:00:00.000Z",reviewedAt:"2026-07-01T00:00:00.000Z"}],suggestedQuestions:[],feedback:{token:"f".repeat(64),expiresAt:new Date(Date.now()+3600000).toISOString()}}));
