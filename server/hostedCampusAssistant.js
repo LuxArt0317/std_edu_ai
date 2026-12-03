@@ -1,3 +1,4 @@
+import {deepSeekModels,runDeepSeekCampusAgent} from './deepSeekCampusAssistant.js';
 import {searchCampusGuidance,readCampusGuidance} from './campusGuidance.js';
 import {openAssistantMemory} from './assistantMemory.js';
 import {isPublicScholarshipPolicyQuestion} from './publicScholarshipIntent.js';
@@ -180,7 +181,7 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
   const wireless=images.length?null:publicWirelessSetup(question);
   const model=assistantModelOverride()||hostedDefaultModel;
   const reasoning=assistantReasoningOverride()||defaultAssistantPreferences.thinking;
-  if(!apiKey)return {status:'handoff',answer:'The hosted agent isn’t configured.',citations:[]};
+  if(!apiKey&&!deepSeekModels.includes(model))return {status:'handoff',answer:'The hosted agent isn’t configured.',citations:[]};
   const operations=account?applicationApiOperations().filter(operation=>operation.callable&&operation.readOnly):[];
   const definitions=operations.map(operation=>({
     type:'function',name:'campus_'+operation.id.replace(/[^a-zA-Z0-9_]/g,'_'),
@@ -322,6 +323,11 @@ export async function runHostedCampusAgent(question,{fetchSession=fetch,onProgre
     activity.push(step);
     onProgress(step);
   };
+  if(deepSeekModels.includes(model))return runDeepSeekCampusAgent({
+    model,reasoning,question,history:hostedHistory(history),route,images,
+    tools:definitions.filter(tool=>tool.name!=='search_official_campus_sources'),
+    runAction,report,activity,signal:requestSignal,publicSearch:!requiresCampusWorkflow({question,images}),
+  });
   const researchSections=[];
   let spawned=0,completed=false,problem='',pendingText='',answer='',buffer='';
   report('hosted-session','Starting the hosted agent','Preparing your campus lookup.','running');

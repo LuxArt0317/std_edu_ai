@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Add local DeepSeek model choices and native web search for campus chat (#224).
+
 - Reset the campus chatbot to GPT-6.1 Terra with medium thinking on every page load (#222).
 
 - Make Hosted chatbot answers and timeout summaries lead with findings and proactively offer a relevant next step (#169).

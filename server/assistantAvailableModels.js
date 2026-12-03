@@ -1,3 +1,4 @@
+import {localDeepSeekModels} from './deepSeekCampusAssistant.js';
 const compatible =
   /^gpt-(?:6(?:\.[12])?-(?:astra|sol|terra|luna)|5\.6-(?:astra|sol|terra|luna))$/;
 let cache;
@@ -7,6 +8,7 @@ export async function availableAssistantModels(refresh = false) {
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
     signal: AbortSignal.timeout(10000),
   });
+  if (!response.ok && localDeepSeekModels().length) return {models:localDeepSeekModels(),reasoning:"medium"};
   if (!response.ok)
     throw new Error(
       "Could not load available models from the configured model account.",
@@ -26,7 +28,7 @@ export async function availableAssistantModels(refresh = false) {
       "No compatible reasoning models were returned for this model account.",
     );
   const value = {
-    models,
+    models:[...models,...localDeepSeekModels()],
     defaultModel: process.env.OPENAI_MODEL || models[0],
     defaultEvaluator:
       process.env.EVALUATION_EVALUATOR_MODEL ||
@@ -39,6 +41,7 @@ export async function availableAssistantModels(refresh = false) {
   return value;
 }
 export async function validateAssistantModel(model) {
+  if(localDeepSeekModels().includes(model))return model;
   if (typeof model !== "string" || !compatible.test(model))
     throw new Error("Choose a supported model from the evaluation model list.");
   const available = await availableAssistantModels();

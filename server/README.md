@@ -483,3 +483,5 @@ The Hosted workflow offers two read-only tools for campus procedures. `search_ca
 The shared catalog exposes `fee-payment-history.get` (HTTP `GET /api/fee-payment-history`) for verified callers. It supports date, charge and pagination filters and binds the owner from the session.
 
 Hosted chat has a 300-second total budget. The HTTP handler leaves five seconds for platform response delivery and reserves up to 25 seconds for a tool-free partial answer after lookup cutoff. Completed read results are retained within the request. If the final model call also fails, the assistant can return the bounded completed results with a coverage note.
+
+Local development can expose DeepSeek V4 Pro and Flash when the server has `DEEPSEEK_API_KEY`. Select either via `/model` in campus chat. Public questions use native search without account tools or conversation history in that request. Questions classified as personal use the existing authenticated campus tools. Medium maps to DeepSeek high because its API lacks a medium setting.

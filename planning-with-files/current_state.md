@@ -855,3 +855,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #169: Hosted prompt now expressly asks for relevant proactive help such as a deadline, direct link, or prerequisite. Local API checks passed.
 
 - #222: Hosted default and page-load settings updated to GPT-6.1 Terra with medium thinking. Production verification follows the GitHub rollout.
+
+- #224 DeepSeek is local-only. Provider authentication needs a valid credential.

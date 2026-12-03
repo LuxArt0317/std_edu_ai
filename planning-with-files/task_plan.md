@@ -1815,3 +1815,5 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] #169: Add a helpful, proactive voice to the Hosted prompt.
 
 - [x] #222: Reset the chat UI and Hosted API defaults to Terra medium; verify and deploy the change.
+
+- [x] #224 Local DeepSeek chat adapter and web search.
