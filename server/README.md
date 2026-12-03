@@ -488,4 +488,4 @@ Local development can expose DeepSeek V4 Pro and V4.1 Flash through OpenRouter w
 
 The local guest chat uses the research route. Only a local development server allows a request without credentials to reach the public Hosted agent. The guest agent receives no account, account API tools, or account memory. Production retains the sign-in requirement.
 
-The Google-verified site owner can manage chat at `/campus-assistant/admin`. Settings are enforced by the chat API as well as reflected in the model picker. Local development writes an ignored settings file. Production uses the owner-protected Supabase settings migration. Only configured providers appear as options.
+Authorized Google administrators can manage chat at `/campus-assistant/admin`. Settings are enforced by the chat API as well as reflected in the model picker. Local development writes an ignored settings file. Production uses the administrator-protected Supabase settings migration. Only configured providers appear as options.

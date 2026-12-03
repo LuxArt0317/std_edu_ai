@@ -1,7 +1,7 @@
 # Changelog
 ## Unreleased
 
-- Add Google-owner-only controls for guest chat, model selection, thinking, and the default provider workflow (#225).
+- Add Google-administrator controls for guest chat, model selection, thinking, and the default provider workflow (#225).
 
 - Route local OpenRouter models through the shared Hosted chatbot workflow (#224).
 

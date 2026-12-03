@@ -6,7 +6,7 @@ import {availableAssistantModels,validateAssistantModel} from './assistantAvaila
 import {openRouterModels} from './openRouterCampusAssistant.js';
 import {defaultAssistantPreferences} from '../src/services/assistantPreferences.js';
 
-const owner='luxart0317@gmail.com';
+const administrators=new Set(['luxart0317@gmail.com','winsonbaring10@gmail.com']);
 const local=()=>process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1';
 const file=()=>resolve('.evaluation-lab/campus-chat-settings.json');
 const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai'});
@@ -53,10 +53,11 @@ export async function campusChatSettingsHandler(request,response){
   catch{return response.status(401).json({error:'Sign in to School Affairs with Google.'});}
   let oauth=false;
   try{oauth=JSON.parse(Buffer.from(account.token.split('.')[1],'base64url').toString()).amr?.some(entry=>entry.method==='oauth')===true;}catch{/* The credential has no usable OAuth claim. */}
-  const owns=oauth&&account.user.email?.toLowerCase()===owner&&account.user.identities.some(identity=>
-    identity.provider==='google'&&identity.identity_data?.email?.toLowerCase()===owner&&identity.identity_data?.email_verified===true)
+  const email=account.user.email?.toLowerCase();
+  const isAdmin=oauth&&administrators.has(email)&&account.user.identities.some(identity=>
+    identity.provider==='google'&&identity.identity_data?.email?.toLowerCase()===email&&identity.identity_data?.email_verified===true)
     &&account.user.identities.every(identity=>['google','email'].includes(identity.provider));
-  if(!owns)return response.status(403).json({error:'Only the verified site owner can manage chat settings.'});
+  if(!isAdmin)return response.status(403).json({error:'Only an authorized Google administrator can manage chat settings.'});
   if(request.method==='GET'){
     const settings=await readCampusChatSettings();
     const catalog=await availableAssistantModels().catch(()=>({models:[]}));

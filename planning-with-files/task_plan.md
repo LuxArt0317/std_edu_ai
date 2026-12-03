@@ -1825,3 +1825,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #224: Routed OpenRouter through the shared Hosted workflow. Verified a live signed-in Flash translation of the preceding answer without a new lookup, following a failed initial smoke attempt.
 
 - #225: Added the Google-owner campus chatbot settings page and production migration. Local fixtures verified owner-only writes, settings persistence, and the guest switch. Production migration and rollout pending.
+
+- #225: Added Winson’s Google account to the chat settings administrator allowlist. Shared settings and Google OAuth verification apply to both administrators.
