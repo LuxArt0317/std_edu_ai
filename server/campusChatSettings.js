@@ -6,7 +6,14 @@ import {availableAssistantModels,validateAssistantModel} from './assistantAvaila
 import {openRouterModels} from './openRouterCampusAssistant.js';
 import {defaultAssistantPreferences} from '../src/services/assistantPreferences.js';
 
-const administrators=new Set(['luxart0317@gmail.com','winsonbaring10@gmail.com']);
+const administrators=new Set([
+  'luxart0317@gmail.com',
+  'winsonbaring10@gmail.com',
+  'ralphjinkin@gmail.com',
+  'nemesioveliganioiii@gmail.com',
+  'vingiovanni12345@gmail.com',
+  'condejericca@gmail.com',
+]);
 const local=()=>process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1';
 const file=()=>resolve('.evaluation-lab/campus-chat-settings.json');
 const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai'});

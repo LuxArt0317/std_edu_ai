@@ -773,3 +773,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #225: Added the Google-owner campus chatbot settings page and production migration. Local fixtures verified owner-only writes, settings persistence, and the guest switch. Production migration and rollout pending.
 
 - #225: Added Winson’s Google account to the chat settings administrator allowlist. Shared settings and Google OAuth verification apply to both administrators.
+
+- #225: Extended the chat settings allowlist to six Google accounts. Production remains pending.

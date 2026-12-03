@@ -11,7 +11,11 @@ grant update (settings) on public.campus_chat_settings to authenticated;
 create policy public_read_campus_chat_settings on public.campus_chat_settings for select using (true);
 create function public.is_campus_chat_google_admin()
 returns boolean language sql stable security definer set search_path = '' as $$
-  select coalesce(lower(auth.jwt()->>'email') in ('luxart0317@gmail.com', 'winsonbaring10@gmail.com')
+  select coalesce(lower(auth.jwt()->>'email') in (
+    'luxart0317@gmail.com', 'winsonbaring10@gmail.com',
+    'ralphjinkin@gmail.com', 'nemesioveliganioiii@gmail.com',
+    'vingiovanni12345@gmail.com', 'condejericca@gmail.com'
+  )
     and auth.jwt()->'amr' @> '[{"method":"oauth"}]'::jsonb
     and exists (
       select 1 from auth.identities
