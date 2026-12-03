@@ -1,6 +1,7 @@
 import {safeWebSource} from './schoolWebSearch.js';
 
-export const openRouterModels=['deepseek/deepseek-v4-pro','deepseek/deepseek-v4.1-flash'];
+import {assistantModelSupportsImages,openRouterModels} from '../src/services/assistantPreferences.js';
+export {openRouterModels};
 export function configuredOpenRouterModels(){
   return (process.env.VERCEL_ENV==='production'||process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1')
     &&process.env.OPENROUTER_API_KEY?.trim()
@@ -11,17 +12,24 @@ export async function runOpenRouterCampusAgent({agent,input,runAction,report,sig
   const {model,reasoning,instructions}=agent;
   const fail=problem=>({problem});
   if(!configuredOpenRouterModels().includes(model))return fail('OpenRouter is unavailable in this environment.');
-  const tools=agent.tools.map(tool=>tool.type==='web_search'?{type:'openrouter:web_search'}:tool);
+  const tools=agent.tools.map(tool=>tool.type==='web_search'?{
+    type:'openrouter:web_search',
+    parameters:{allowed_domains:tool.allowed_domains,search_context_size:tool.context_size},
+  }:tool);
   const messages=typeof input==='string'?[{role:'user',content:input}]:[...input];
-  if(model==='deepseek/deepseek-v4-pro'&&messages.some(item=>
+  if(!assistantModelSupportsImages(model)&&messages.some(item=>
     Array.isArray(item.content)&&item.content.some(part=>part.type==='input_image')))
-    return fail('Choose a model that supports images, such as DeepSeek V4.1 Flash.');
+    return fail('Choose an image-capable model to attach images.');
   const citations=new Map();
-  for(let round=0;round<12;round++){
+  const lookups=new Map();
+  let finishing=false;
+  // The shared request deadline bounds this loop and leaves time to summarize evidence.
+  while(true){
+    signal?.throwIfAborted();
     const response=await fetch('https://openrouter.ai/api/v1/responses',{
       method:'POST',redirect:'error',signal,
       headers:{Authorization:'Bearer '+process.env.OPENROUTER_API_KEY.trim(),'Content-Type':'application/json'},
-      body:JSON.stringify({model,store:false,input:messages,reasoning,instructions,tools}),
+      body:JSON.stringify({model,store:false,input:messages,reasoning,instructions,tools:finishing?[]:tools,parallel_tool_calls:true}),
     });
     if(!response.ok){
       await response.body?.cancel();
@@ -47,13 +55,24 @@ export async function runOpenRouterCampusAgent({agent,input,runAction,report,sig
         report?.('openrouter-search','Checked the web','OpenRouter returned cited public sources.','complete');
       return {answer:text.join('\n\n'),citations:[...citations.values()].slice(0,12)};
     }
-    messages.push(...output,...await Promise.all(calls.map(async call=>{
+    if(finishing)return fail('The agent repeated its lookups without producing an answer.');
+    let foundNewLookup=false;
+    const results=await Promise.all(calls.map(async call=>{
       let args;
       try{args=JSON.parse(call.arguments)}catch{args=null;}
       const allowed=runAction&&args&&typeof args==='object'&&!Array.isArray(args)&&tools.some(tool=>tool.name===call.name);
-      const result=allowed?await runAction({name:call.name,call_id:call.call_id,arguments:args}):null;
+      let result;
+      if(allowed){
+        const key=JSON.stringify([call.name,Object.entries(args).sort(([a],[b])=>a.localeCompare(b))]);
+        if(!lookups.has(key)){
+          foundNewLookup=true;
+          lookups.set(key,runAction({name:call.name,call_id:call.call_id,arguments:args}));
+        }
+        result=await lookups.get(key);
+      }
       return {type:'function_call_output',call_id:call.call_id,output:result?.output??JSON.stringify({error:result?.error??'Tool unavailable.'})};
-    })));
+    }));
+    messages.push(...output,...results);
+    finishing=!foundNewLookup;
   }
-  return fail('OpenRouter reached the lookup limit.');
 }

@@ -8,6 +8,9 @@ export type CampusChatSettings = AssistantPreferences & {
   publicChat:boolean;
   showModel:boolean;
   showThinking:boolean;
+  allowAttachments:boolean;
+  allowImages:boolean;
+  showContextUsage:boolean;
   workflow:'openai'|'openrouter';
 };
 
@@ -58,6 +61,13 @@ export default function CampusChatAdmin(){
         <p className="text-sm text-muted-foreground">Guests can use public information. Student records require sign-in.</p>
         <label className="flex gap-2"><input type="checkbox" checked={settings.showModel} onChange={e=>setSettings({...settings,showModel:e.target.checked})}/> Show model selection</label>
         <label className="flex gap-2"><input type="checkbox" checked={settings.showThinking} onChange={e=>setSettings({...settings,showThinking:e.target.checked})}/> Show thinking selection</label>
+      </fieldset>
+      <fieldset disabled={busy} className="space-y-3">
+        <legend className="font-semibold">Chat features</legend>
+        <label className="flex gap-2"><input type="checkbox" checked={settings.allowAttachments} onChange={e=>setSettings({...settings,allowAttachments:e.target.checked})}/> Allow file attachments</label>
+        <label className="flex gap-2"><input type="checkbox" disabled={!settings.allowAttachments} checked={settings.allowImages} onChange={e=>setSettings({...settings,allowImages:e.target.checked})}/> Allow image uploads</label>
+        <p className="text-sm text-muted-foreground">Chat accepts images only. Uploads require sign-in and an image-capable model.</p>
+        <label className="flex gap-2"><input type="checkbox" checked={settings.showContextUsage} onChange={e=>setSettings({...settings,showContextUsage:e.target.checked})}/> Show context usage</label>
       </fieldset>
       <fieldset disabled={busy} className="grid gap-3">
         <legend className="font-semibold">Defaults</legend>

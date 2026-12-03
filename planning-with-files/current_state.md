@@ -1,3 +1,9 @@
+# Current local work — 3 December 2026
+
+- Issues #224 and #225. Local checkout `std_edu_ai-moodle-hosted-production` serves campus chat at port 5173. OpenRouter and Hosted share partial-answer recovery, and OpenRouter uses the shared deadline and reuses repeated reads.
+- Admin controls cover file attachments, image uploads, and the context-usage indicator. The image button is conditional on sign-in, saved settings, and model support.
+- Focused tests, API and app type checks, runtime import lint, a mobile Chromium fixture, and live OpenRouter image, tool-call, and university-domain search probes passed. This update has not been deployed.
+
 # Current state — 25 November 2026
 
 ## Checkout and release

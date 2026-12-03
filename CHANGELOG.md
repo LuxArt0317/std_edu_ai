@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Align OpenRouter lookup continuation with the Hosted chat deadline and preserve available results across providers. Add model-aware image uploads and admin controls for attachments and context usage (#224, #225).
+
 - Add Google-administrator controls for guest chat, model selection, thinking, and the default provider workflow (#225).
 
 - Route local OpenRouter models through the shared Hosted chatbot workflow (#224).

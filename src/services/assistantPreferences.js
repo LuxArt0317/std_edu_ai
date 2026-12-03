@@ -1,8 +1,14 @@
 export const assistantThinkingLevels=['auto','low','medium','high'];
 export const defaultAssistantPreferences={model:'gpt-6.1-terra',thinking:'medium'};
+export const openRouterModels=['deepseek/deepseek-v4-pro','deepseek/deepseek-v4.1-flash'];
+
+export function assistantModelSupportsImages(model){
+ return model==='deepseek/deepseek-v4.1-flash'
+  || /^gpt-(?:6(?:\.[12])?|5\.6)-(?:astra|sol|terra|luna)$/u.test(model);
+}
 export function sanitizeAssistantPreferences(value){
  if(!value||typeof value!=='object'||typeof value.model!=='string'||value.model.length>100
-  ||!(value.model==='auto'||['deepseek/deepseek-v4-pro','deepseek/deepseek-v4.1-flash'].includes(value.model)||/^gpt-[a-z0-9.-]+$/u.test(value.model))||!assistantThinkingLevels.includes(value.thinking))return null;
+  ||!(value.model==='auto'||openRouterModels.includes(value.model)||/^gpt-[a-z0-9.-]+$/u.test(value.model))||!assistantThinkingLevels.includes(value.thinking))return null;
  return {model:value.model,thinking:value.thinking};
 }
 export function assistantCommandChoices(query,models=[]){

@@ -1,6 +1,8 @@
 export type AssistantPreferences={model:string;thinking:'auto'|'low'|'medium'|'high'};
 export const assistantThinkingLevels:AssistantPreferences['thinking'][];
 export const defaultAssistantPreferences:AssistantPreferences;
+export const openRouterModels:string[];
+export function assistantModelSupportsImages(model:string):boolean;
 export function sanitizeAssistantPreferences(value:unknown):AssistantPreferences|null;
 export type AssistantCommandChoice={kind:'query'|'model'|'thinking';value:string;label:string};
 export function assistantCommandChoices(query:string,models?:string[]):AssistantCommandChoice[];
