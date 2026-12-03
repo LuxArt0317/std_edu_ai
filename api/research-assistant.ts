@@ -1,4 +1,5 @@
-import {hostedAssistantHandler,hostedDefaultModel} from '../server/hostedCampusAssistant.js';
+import {campusChatSettingsHandler} from '../server/campusChatSettings.js';
+import {localPublicHostedAssistantHandler,hostedDefaultModel} from '../server/hostedCampusAssistant.js';
 import {withVerifiedChatAccount} from '../server/assistantChatAccess.js';
 import {schoolNewsHandler} from '../server/schoolNews.js';
 import {conversationUpdateHandler} from '../server/conversationUpdates.js';
@@ -13,8 +14,9 @@ const authenticatedUpdate=withVerifiedChatAccount<Request,Response,unknown>(conv
 const modelOptions=withUserAssistantSettings(handler,{defaultModel:hostedDefaultModel});
 
 export default function researchAssistant(request:Request,response:Response){
+  if(request.query?.resource==='chat-settings'||request.query?.resource==='chat-admin')return campusChatSettingsHandler(request,response);
   if(request.query?.resource==='school-news')return schoolNewsHandler(request,response);
   if(request.method==='GET'&&request.query?.options==='1'&&!request.query.resource)return modelOptions(request,response);
   if(request.query?.resource==='conversation-update')return authenticatedUpdate(request,response);
-  return hostedAssistantHandler(request,response);
+  return localPublicHostedAssistantHandler(request,response);
 }

@@ -15,3 +15,5 @@ export function runHostedCampusAgent(question:string,options?:{
   signal?:AbortSignal;
   timeoutMs?:number;
 }):Promise<VerificationCandidate>;
+
+export function localPublicHostedAssistantHandler(request:unknown,response:unknown):Promise<unknown>;

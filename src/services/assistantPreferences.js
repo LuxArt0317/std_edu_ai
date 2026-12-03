@@ -2,7 +2,7 @@ export const assistantThinkingLevels=['auto','low','medium','high'];
 export const defaultAssistantPreferences={model:'gpt-6.1-terra',thinking:'medium'};
 export function sanitizeAssistantPreferences(value){
  if(!value||typeof value!=='object'||typeof value.model!=='string'||value.model.length>100
-  ||!(value.model==='auto'||/^gpt-[a-z0-9.-]+$/u.test(value.model))||!assistantThinkingLevels.includes(value.thinking))return null;
+  ||!(value.model==='auto'||['deepseek/deepseek-v4-pro','deepseek/deepseek-v4.1-flash'].includes(value.model)||/^gpt-[a-z0-9.-]+$/u.test(value.model))||!assistantThinkingLevels.includes(value.thinking))return null;
  return {model:value.model,thinking:value.thinking};
 }
 export function assistantCommandChoices(query,models=[]){

@@ -855,3 +855,17 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #169: Hosted prompt now expressly asks for relevant proactive help such as a deadline, direct link, or prerequisite. Local API checks passed.
 
 - #222: Hosted default and page-load settings updated to GPT-6.1 Terra with medium thinking. Production verification follows the GitHub rollout.
+
+- #224 DeepSeek is local-only. Provider authentication needs a valid credential.
+
+- #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.
+
+- #224: Switched the local DeepSeek models to OpenRouter and verified live cited public answers from both models.
+
+- #224: Routed OpenRouter through the shared Hosted workflow. Verified a live signed-in Flash translation of the preceding answer without a new lookup, following a failed initial smoke attempt.
+
+- #225: Added the Google-owner campus chatbot settings page and production migration. Local fixtures verified owner-only writes, settings persistence, and the guest switch. Production migration and rollout pending.
+
+- #225: Added Winson’s Google account to the chat settings administrator allowlist. Shared settings and Google OAuth verification apply to both administrators.
+
+- #225: Extended the chat settings allowlist to six Google accounts. Production remains pending.

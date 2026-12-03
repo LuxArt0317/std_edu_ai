@@ -1,6 +1,14 @@
 # Changelog
 ## Unreleased
 
+- Add Google-administrator controls for guest chat, model selection, thinking, and the default provider workflow (#225).
+
+- Route local OpenRouter models through the shared Hosted chatbot workflow (#224).
+
+- Restore local guest chat with public web search and no account tools (#224).
+
+- Add local OpenRouter DeepSeek model choices and native web search for campus chat (#224).
+
 - Reset the campus chatbot to GPT-6.1 Terra with medium thinking on every page load (#222).
 
 - Make Hosted chatbot answers and timeout summaries lead with findings and proactively offer a relevant next step (#169).

@@ -1,8 +1,9 @@
+import type {CampusChatSettings} from './CampusChatAdmin';
 import {useEffect,useState,type KeyboardEvent} from 'react';
 import {assistantCommandChoices,defaultAssistantPreferences,parseAssistantCommand,sanitizeAssistantPreferences,type AssistantCommandChoice,type AssistantPreferences} from '../../services/assistantPreferences.js';
 
-export function useAssistantCommands(query:string,setQuery:(value:string)=>void){
- const [preferences,setPreferences]=useState<AssistantPreferences>(defaultAssistantPreferences);
+export function useAssistantCommands(query:string,setQuery:(value:string)=>void,settings?:CampusChatSettings){
+ const [preferences,setPreferences]=useState<AssistantPreferences>(settings?{model:settings.model,thinking:settings.thinking}:defaultAssistantPreferences);
  const [models,setModels]=useState<string[]>([]),[defaultModel,setDefaultModel]=useState(''),[notice,setNotice]=useState('');
  const [dismissed,setDismissed]=useState(false),[active,setActive]=useState(0);
  useEffect(()=>{const controller=new AbortController();fetch('/api/research-assistant?options=1',{signal:controller.signal})
@@ -11,7 +12,9 @@ export function useAssistantCommands(query:string,setQuery:(value:string)=>void)
   .catch(()=>{if(!controller.signal.aborted)setNotice('Model choices could not be loaded. Auto and thinking settings are still available.');});
   return()=>controller.abort();},[]);
  useEffect(()=>{setDismissed(false);setActive(0);},[query]);
- const choices=dismissed?[]:assistantCommandChoices(query,models);
+ const showModel=settings?.showModel??true,showThinking=settings?.showThinking??true;
+ const choices=dismissed?[]:assistantCommandChoices(query,models).filter(choice=>
+  choice.kind==='model'||choice.value==='/model '?showModel:choice.kind==='thinking'||choice.value==='/thinking '?showThinking:true);
  function apply(choice:AssistantCommandChoice){
   if(choice.kind==='query'){setQuery(choice.value);return;}
   setPreferences(old=>sanitizeAssistantPreferences({...old,[choice.kind]:choice.value})||old);
@@ -20,6 +23,9 @@ export function useAssistantCommands(query:string,setQuery:(value:string)=>void)
  function consumeCommand(text:string){
   const command=parseAssistantCommand(text,models);
   if(command.kind==='none')return false;
+  if((!showModel&&/^\/model(?:\s|$)/i.test(text.trim()))||(!showThinking&&/^\/thinking(?:\s|$)/i.test(text.trim()))){
+    setNotice('This control is disabled by the site administrator.');return true;
+  }
   if(command.kind==='pick'){setQuery(command.query);setDismissed(false);return true;}
   if(command.kind==='error'){setNotice(command.message);return true;}
   apply({kind:command.field,value:command.value,label:command.value});return true;
@@ -36,9 +42,9 @@ export function useAssistantCommands(query:string,setQuery:(value:string)=>void)
    {choices.map((choice,index)=><button id={`assistant-command-option-${index}`} key={choice.kind+choice.value} type="button" role="option" aria-selected={index===active} onMouseEnter={()=>setActive(index)} onClick={()=>apply(choice)} className={`block w-full rounded-md px-3 py-2 text-left text-sm ${index===active?'bg-accent text-accent-foreground':'text-popover-foreground hover:bg-accent'}`}>{choice.label}</button>)}
   </div>}
   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-   <button type="button" onClick={()=>setQuery('/model ')} className="hover:text-foreground">Model: {preferences.model==='auto'?`Auto${defaultModel?' · '+defaultModel:''}`:preferences.model}</button>
-   <button type="button" onClick={()=>setQuery('/thinking ')} className="hover:text-foreground">Thinking: {preferences.thinking}</button>
-   <span>Type / for settings</span>
+   {showModel&&<button type="button" onClick={()=>setQuery('/model ')} className="hover:text-foreground">Model: {preferences.model==='auto'?`Auto${(settings?.model||defaultModel)?' · '+(settings?.model||defaultModel):''}`:preferences.model}</button>}
+   {showThinking&&<button type="button" onClick={()=>setQuery('/thinking ')} className="hover:text-foreground">Thinking: {preferences.thinking}</button>}
+   {(showModel||showThinking)&&<span>Type / for settings</span>}
   </div>
   {notice&&<p role="status" className="text-xs text-muted-foreground">{notice}</p>}
  </div>;
