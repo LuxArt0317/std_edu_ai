@@ -484,6 +484,6 @@ The shared catalog exposes `fee-payment-history.get` (HTTP `GET /api/fee-payment
 
 Hosted chat has a 300-second total budget. The HTTP handler leaves five seconds for platform response delivery and reserves up to 25 seconds for a tool-free partial answer after lookup cutoff. Completed read results are retained within the request. If the final model call also fails, the assistant can return the bounded completed results with a coverage note.
 
-Local development can expose DeepSeek V4 Pro and V4.1 Flash through OpenRouter when the server has `OPENROUTER_API_KEY`. Select either via `/model` in campus chat. Public questions use native search without account tools or conversation history in that request. Questions classified as personal use the existing authenticated campus tools.
+Local development can expose DeepSeek V4 Pro and V4.1 Flash through OpenRouter when the server has `OPENROUTER_API_KEY`. Select either via `/model` in campus chat. Both providers share the Hosted workflow for prompts, conversation context, account tools and timeout handling. Signed-in OpenRouter chat can ask for a separate public web lookup, which receives only the public query. Guest requests receive public tools only.
 
 The local guest chat uses the research route. Only a local development server allows a request without credentials to reach the public Hosted agent. The guest agent receives no account, account API tools, or account memory. Production retains the sign-in requirement.

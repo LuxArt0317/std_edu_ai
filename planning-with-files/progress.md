@@ -767,3 +767,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.
 
 - #224: Switched the local DeepSeek models to OpenRouter and verified live cited public answers from both models.
+
+- #224: Routed OpenRouter through the shared Hosted workflow. Verified a live signed-in Flash translation of the preceding answer without a new lookup, following a failed initial smoke attempt.

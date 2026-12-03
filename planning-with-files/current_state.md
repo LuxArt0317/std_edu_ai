@@ -861,3 +861,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.
 
 - #224: Switched the local DeepSeek models to OpenRouter and verified live cited public answers from both models.
+
+- #224: Routed OpenRouter through the shared Hosted workflow. Verified a live signed-in Flash translation of the preceding answer without a new lookup, following a failed initial smoke attempt.

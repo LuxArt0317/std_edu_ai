@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Route local OpenRouter models through the shared Hosted chatbot workflow (#224).
+
 - Restore local guest chat with public web search and no account tools (#224).
 
 - Add local OpenRouter DeepSeek model choices and native web search for campus chat (#224).
