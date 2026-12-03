@@ -859,3 +859,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #224 DeepSeek is local-only. Provider authentication needs a valid credential.
 
 - #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.
+
+- #224: Switched the local DeepSeek models to OpenRouter and verified live cited public answers from both models.

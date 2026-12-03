@@ -1819,3 +1819,5 @@ All53question quality goal remains open; this release does not claim full privat
 - [x] #224 Local DeepSeek chat adapter and web search.
 
 - #224: Restored local guest chat and verified the public-only tool boundary and production sign-in requirement.
+
+- #224: Switched the local DeepSeek models to OpenRouter and verified live cited public answers from both models.
