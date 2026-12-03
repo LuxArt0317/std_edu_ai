@@ -1,3 +1,8 @@
+## Campus chatbot provider parity and visibility [Issues #224 and #225]
+- [x] Compare provider capabilities and align tool continuation, public search settings, and partial answers.
+- [x] Add attachment and context usage settings with model-aware UI and upload policy enforcement.
+- [x] Run local regression checks and verify live Flash image input with a synthetic image.
+
 ## Publish chatbot and course UI [Issue #123]
 - [x] Verify client targets and reconcile local commits onto current production main.
 - [x] Pass release/clean-checkout checks and publish via GitHub PR #124.

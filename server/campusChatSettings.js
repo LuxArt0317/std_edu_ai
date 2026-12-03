@@ -16,13 +16,17 @@ const administrators=new Set([
 ]);
 const local=()=>process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1';
 const file=()=>resolve('.evaluation-lab/campus-chat-settings.json');
-const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai'});
+const attachmentDefaults={allowAttachments:true,allowImages:true,showContextUsage:true};
+const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,...attachmentDefaults,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai'});
 const workflowFor=model=>openRouterModels.includes(model)?'openrouter':'openai';
 function parse(value){
-  if(!value||Object.keys(value).length!==6||typeof value.publicChat!=='boolean'||typeof value.showModel!=='boolean'||typeof value.showThinking!=='boolean'
+  if(!value||typeof value!=='object'||Array.isArray(value)
+    ||Object.keys(value).some(key=>!Object.hasOwn(defaults(),key))
+    ||Object.keys(attachmentDefaults).some(key=>Object.hasOwn(value,key)&&typeof value[key]!=='boolean')
+    ||typeof value.publicChat!=='boolean'||typeof value.showModel!=='boolean'||typeof value.showThinking!=='boolean'
     ||typeof value.model!=='string'||!['low','medium','high'].includes(value.thinking)
     ||!['openai','openrouter'].includes(value.workflow)||workflowFor(value.model)!==value.workflow)return null;
-  return {publicChat:value.publicChat,showModel:value.showModel,showThinking:value.showThinking,model:value.model,thinking:value.thinking,workflow:value.workflow};
+  return {...attachmentDefaults,...value};
 }
 async function database(settings,account){
   const {url,key}=schoolAffairsDatabaseConfiguration();
@@ -36,10 +40,12 @@ async function database(settings,account){
   return parse(rows[0]?.settings);
 }
 export async function readCampusChatSettings(){
+  const unavailable={...defaults(),publicChat:false,allowAttachments:false,allowImages:false};
   try{
-    return (local()?parse(JSON.parse(await readFile(file(),'utf8'))):process.env.VERCEL_ENV?await database():null)??defaults();
+    if(local())return parse(JSON.parse(await readFile(file(),'utf8')))??unavailable;
+    return process.env.VERCEL_ENV?await database()??unavailable:defaults();
   }catch(error){
-    return {...defaults(),publicChat:local()&&error?.code==='ENOENT'};
+    return local()&&error?.code==='ENOENT'?defaults():unavailable;
   }
 }
 async function writeSettings(value,account){

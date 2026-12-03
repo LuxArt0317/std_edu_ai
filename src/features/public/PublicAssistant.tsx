@@ -1,3 +1,4 @@
+import {assistantModelSupportsImages,defaultAssistantPreferences} from '../../services/assistantPreferences.js';
 import type {CampusChatSettings} from './CampusChatAdmin';
 import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover';
 import {prepareHostedChatImage} from '../../services/hostedChatImage';
@@ -77,6 +78,15 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   const runningRef=useRef(false);
   const {messages,setMessages}=sessions;
   const commands=useAssistantCommands(query,setQuery,settings);
+  const selectedModel=settings?.showModel!==false&&commands.preferences.model!=='auto'
+    ?commands.preferences.model:settings?.model??defaultAssistantPreferences.model;
+  const canAttachImages=Boolean(user&&settings?.allowAttachments&&settings.allowImages
+    &&assistantModelSupportsImages(selectedModel));
+  const attachmentRevision=useRef(0);
+  useEffect(()=>{
+    attachmentRevision.current++;
+    if(!canAttachImages)setImages([]);
+  },[canAttachImages,scope,sessions.active?.id]);
   const latestUser=messages.filter(message=>message.role==='user').at(-1)?.content||'';
   const english=assistantLanguage(latestUser,messages)==='en';
   const viewport = useRef<HTMLDivElement>(null),
@@ -130,6 +140,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     void send(next.text,{attached:next.images});
   },[busy,awaitingReply,queued,scope,sessions.loadingChat,sessions.active?.id]);
   function submit(){
+    if(images.length&&!canAttachImages){setImages([]);setError('Image uploads are unavailable for this chat.');return;}
     const text=query.trim()||(images.length?'Please explain the attached image.':'');
     if(!text)return;
     if(runningRef.current){
@@ -140,6 +151,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   async function send(text = query,options:{attached?:Array<{name:string;dataUrl:string}>}={}) {
     if(commands.consumeCommand(text))return;
     const attached = options.attached||images;
+    if(attached.length&&!canAttachImages){setError('A message with images could not be sent. Choose an image-capable model with uploads enabled.');return;}
     const question = text.trim() || (attached.length ? "Please explain the attached image." : "");
     if (!question || runningRef.current || !scope || !sessions.active || sessions.loadingChat) return;
     runningRef.current=true;setClarification('');setAwaitingReply(false);
@@ -200,7 +212,8 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
     }
   }
   async function addImages(files: FileList | null) {
-    if (!files?.length) return;
+    if (!canAttachImages||!files?.length) return;
+    const revision=attachmentRevision.current;
     setError("");
     const next = [...images];
     for (const file of Array.from(files)) {
@@ -209,6 +222,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
       }
       try {
         const dataUrl = await prepareHostedChatImage(file);
+        if(revision!==attachmentRevision.current)return;
         if(dataUrl.length>hostedImageFieldLength){
           setError("This image exceeds the OpenAI image field size. Use a smaller copy.");
           continue;
@@ -220,6 +234,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
         next.push({name:file.name.slice(0,120),dataUrl});
       } catch { setError("That image could not be read. Please try another file."); }
     }
+    if(revision!==attachmentRevision.current)return;
     setImages(next);
     if (fileInput.current) fileInput.current.value = "";
   }
@@ -453,7 +468,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
               {error}
             </p>
           ) : null}
-          {images.length ? <ul className="flex flex-wrap gap-2" aria-label="Attached images">{images.map((image,index)=><li key={`${image.name}-${index}`} className="flex items-center gap-2 rounded-md border bg-muted px-2 py-1 text-xs"><img src={image.dataUrl} alt="" className="h-9 w-9 rounded object-cover"/><span className="max-w-28 truncate">{image.name}</span><Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove ${image.name}`} onClick={()=>setImages(old=>old.filter((_,i)=>i!==index))}><X size={14}/></Button></li>)}</ul>:null}
+          {canAttachImages && images.length ? <ul className="flex flex-wrap gap-2" aria-label="Attached images">{images.map((image,index)=><li key={`${image.name}-${index}`} className="flex items-center gap-2 rounded-md border bg-muted px-2 py-1 text-xs"><img src={image.dataUrl} alt="" className="h-9 w-9 rounded object-cover"/><span className="max-w-28 truncate">{image.name}</span><Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove ${image.name}`} onClick={()=>setImages(old=>old.filter((_,i)=>i!==index))}><X size={14}/></Button></li>)}</ul>:null}
           <label htmlFor="public-assistant-question" className="sr-only">
             Your question
           </label>
@@ -482,7 +497,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
           />
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">{commands.controls}</div>
-            <Popover>
+            {settings?.showContextUsage!==false&&<Popover>
               <PopoverTrigger asChild>
                 <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
                   aria-label={`${contextLabel} · ${contextUsage.percent}%`}>
@@ -503,10 +518,10 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
                   ? 'Shows the recent chat history size. Instructions and attachments also use space in each request.'
                   : '顯示最近對話紀錄的大小。模型指令與附件亦占用請求空間。'}</p>
               </PopoverContent>
-            </Popover>
+            </Popover>}
           </div>
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2"><input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" aria-label="Attach images" onChange={event=>void addImages(event.target.files)}/><Button type="button" variant="outline" size="icon" aria-label="Attach images" onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></Button><span className="hidden text-xs text-muted-foreground sm:inline">{busy?'Enter to queue · Sent after this answer':'Enter to send · Shift+Enter for a new line'}</span></div>
+            <div className="flex items-center gap-2">{canAttachImages&&<><input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={event=>void addImages(event.target.files)}/><Button type="button" variant="outline" size="icon" aria-label="Attach images" onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></Button></>}<span className="hidden text-xs text-muted-foreground sm:inline">{busy?'Enter to queue · Sent after this answer':'Enter to send · Shift+Enter for a new line'}</span></div>
             <Button type="submit" disabled={!scope || !sessions.active || sessions.loadingChat || (!query.trim() && !images.length)}>
               <Send size={16} /> {busy?'Queue message':awaitingReply?'Reply':'Send'}
             </Button>
