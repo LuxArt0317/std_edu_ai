@@ -8,7 +8,6 @@ export function askWebsiteAssistant({userId,conversationId,question,history=[],s
  userId?:string|null; conversationId?:string; question:string;history?:Array<{role:string;content:string}>;signal?:AbortSignal;
  images?:Array<{name:string;dataUrl:string}>;route?:string;onProgress?:(step:AssistantProgress)=>void;transport?:AssistantTransport;preferences?:AssistantPreferences;
 }):Promise<AssistantResponse>{
- if(!userId&&!transport&&!import.meta.env?.DEV)return Promise.reject(new Error('Sign in to School Affairs to use the campus assistant.'));
  const ask=(selectedTransport?:AssistantTransport)=>userId
    ? askSchoolAffairsAssistant(userId,question,history,signal,images,route,onProgress,selectedTransport)
    : askCampusAssistant(question,history,signal,images,route,onProgress,selectedTransport);

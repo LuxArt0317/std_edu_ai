@@ -487,3 +487,5 @@ Hosted chat has a 300-second total budget. The HTTP handler leaves five seconds 
 Local development can expose DeepSeek V4 Pro and V4.1 Flash through OpenRouter when the server has `OPENROUTER_API_KEY`. Select either via `/model` in campus chat. Both providers share the Hosted workflow for prompts, conversation context, account tools and timeout handling. Signed-in OpenRouter chat can ask for a separate public web lookup, which receives only the public query. Guest requests receive public tools only.
 
 The local guest chat uses the research route. Only a local development server allows a request without credentials to reach the public Hosted agent. The guest agent receives no account, account API tools, or account memory. Production retains the sign-in requirement.
+
+The Google-verified site owner can manage chat at `/campus-assistant/admin`. Settings are enforced by the chat API as well as reflected in the model picker. Local development writes an ignored settings file. Production uses the owner-protected Supabase settings migration. Only configured providers appear as options.

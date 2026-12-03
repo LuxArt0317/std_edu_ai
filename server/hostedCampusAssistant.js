@@ -1,3 +1,5 @@
+import {readCampusChatSettings} from './campusChatSettings.js';
+import {withAssistantModel} from './assistantModelConfig.js';
 import {openRouterModels,runOpenRouterCampusAgent} from './openRouterCampusAssistant.js';
 import {searchCampusGuidance,readCampusGuidance} from './campusGuidance.js';
 import {openAssistantMemory} from './assistantMemory.js';
@@ -520,7 +522,18 @@ function readImages(raw) {
   return images;
 }
 
-const handleHostedChat=withUserAssistantSettings(async(request,response,account)=>{
+const applyChatPolicy=handler=>async(request,response,...rest)=>{
+  const settings=await readCampusChatSettings();
+  const headers={...request.headers};
+  if(!settings.showModel)delete headers['x-stu-assistant-model'];
+  if(!settings.showThinking)delete headers['x-stu-assistant-thinking'];
+  return withAssistantModel({
+    model:assistantModelOverride()||settings.model,
+    reasoning:assistantReasoningOverride()||settings.thinking,
+  },()=>handler(Object.assign(request,{headers}),response,...rest));
+};
+
+const handleHostedChat=applyChatPolicy(withUserAssistantSettings(async(request,response,account)=>{
   const question=typeof request.body?.question==='string'?request.body.question.trim():'';
   if(!question)return response.status(400).json({error:'Enter a chat question.'});
   const images=readImages(request.body.images);
@@ -558,10 +571,10 @@ const handleHostedChat=withUserAssistantSettings(async(request,response,account)
     });
     if(!controller.signal.aborted)stream.send(200,result);
   }finally{response.off?.('close',abort);}
-});
+}));
 export const hostedAssistantHandler=withVerifiedChatAccount(handleHostedChat);
-export function localPublicHostedAssistantHandler(request,response){
-  if(process.env.VERCEL_ENV!=='development'||process.env.VERCEL==='1'||request.method!=='POST'||request.headers?.authorization)
+export async function localPublicHostedAssistantHandler(request,response){
+  if(request.method!=='POST'||request.headers?.authorization||!(await readCampusChatSettings()).publicChat)
     return hostedAssistantHandler(request,response);
   response.setHeader('Cache-Control','no-store');
   const question=typeof request.body?.question==='string'?request.body.question:'';
@@ -570,7 +583,7 @@ export function localPublicHostedAssistantHandler(request,response){
   return handleHostedChat(request,response,null);
 }
 
-const handleGuestSignIn=withUserAssistantSettings((request,response)=>{
+const handleGuestSignIn=applyChatPolicy(withUserAssistantSettings((request,response)=>{
   response.setHeader('X-STU-Assistant-Model',assistantModelOverride()||hostedDefaultModel);
   response.setHeader('X-STU-Assistant-Thinking',assistantReasoningOverride()||defaultAssistantPreferences.thinking);
   return createAssistantStream(request.body?.stream===true,response).send(200,{
@@ -578,4 +591,4 @@ const handleGuestSignIn=withUserAssistantSettings((request,response)=>{
     answer:'Public chat can help with university information. [Sign in to School Affairs](/school-affairs/login?next=%2Fcampus-assistant) to check your account records.',
     citations:[],
   });
-});
+}));

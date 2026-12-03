@@ -1,3 +1,4 @@
+import type {CampusChatSettings} from './CampusChatAdmin';
 import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover';
 import {prepareHostedChatImage} from '../../services/hostedChatImage';
 import {hostedByteLength,hostedHistory,hostedImageFieldLength,hostedInputBytes} from '../../services/hostedChatLimits.js';
@@ -54,13 +55,14 @@ const conversationDateFormatter = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 });
 
-export function PublicAssistant({ initialOpen = false, embedded = false, showLauncher = true }: {
+export function PublicAssistant({ initialOpen = false, embedded = false, showLauncher = true, settings }: {
+  settings?:CampusChatSettings;
   initialOpen?: boolean;
   embedded?: boolean;
   showLauncher?: boolean;
 }) {
   const {user,loading} = useAffairsAuth();
-  const scope = loading ? null : user ? `account:${user.id}` : import.meta.env.DEV ? 'guest' : null;
+  const scope = loading ? null : user ? `account:${user.id}` : settings?.publicChat ? 'guest' : null;
   const sessions=useAssistantSessions(scope);
   const [open, setOpen] = useState(initialOpen),
     [query, setQuery] = useState(""),
@@ -74,7 +76,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
   const queueRef=useRef<QueuedAssistantTurn[]>([]);
   const runningRef=useRef(false);
   const {messages,setMessages}=sessions;
-  const commands=useAssistantCommands(query,setQuery);
+  const commands=useAssistantCommands(query,setQuery,settings);
   const latestUser=messages.filter(message=>message.role==='user').at(-1)?.content||'';
   const english=assistantLanguage(latestUser,messages)==='en';
   const viewport = useRef<HTMLDivElement>(null),

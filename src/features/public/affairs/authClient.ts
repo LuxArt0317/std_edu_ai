@@ -20,7 +20,7 @@ export const affairsStorageKey = 'stu-school-affairs-auth';
 export const affairsCallbackPath = '/school-affairs/auth/callback';
 const returnKey = 'stu-school-affairs-return';
 export function safeSchoolReturnPath(value:string|null,fallback='/school-affairs') {
-  if(value==='/campus-assistant')return value;
+  if(value==='/campus-assistant'||value==='/campus-assistant/admin')return value;
   if(value?.startsWith('/dtm/courses?')||/^\/dtm\/course\/import-\d{1,12}\?/u.test(value??''))return learningLoginReturn('dtm',value);
   if(value==='/dtm/course/index.php'||value==='/dtm/course/search.php')return '/dtm/courses';
   const selectedOffering=catalogDetailRoute(value);

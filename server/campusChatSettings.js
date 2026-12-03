@@ -1,0 +1,72 @@
+import {readFile,writeFile,mkdir,rename,unlink} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {resolve,dirname} from 'node:path';
+import {schoolAffairsDatabaseConfiguration,verifyAffairsToken} from './affairsWorkspace.js';
+import {availableAssistantModels,validateAssistantModel} from './assistantAvailableModels.js';
+import {openRouterModels} from './openRouterCampusAssistant.js';
+import {defaultAssistantPreferences} from '../src/services/assistantPreferences.js';
+
+const owner='luxart0317@gmail.com';
+const local=()=>process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1';
+const file=()=>resolve('.evaluation-lab/campus-chat-settings.json');
+const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai'});
+const workflowFor=model=>openRouterModels.includes(model)?'openrouter':'openai';
+function parse(value){
+  if(!value||Object.keys(value).length!==6||typeof value.publicChat!=='boolean'||typeof value.showModel!=='boolean'||typeof value.showThinking!=='boolean'
+    ||typeof value.model!=='string'||!['low','medium','high'].includes(value.thinking)
+    ||!['openai','openrouter'].includes(value.workflow)||workflowFor(value.model)!==value.workflow)return null;
+  return {publicChat:value.publicChat,showModel:value.showModel,showThinking:value.showThinking,model:value.model,thinking:value.thinking,workflow:value.workflow};
+}
+async function database(settings,account){
+  const {url,key}=schoolAffairsDatabaseConfiguration();
+  const destination=url+'/rest/v1/campus_chat_settings?id=eq.true&select=settings';
+  const response=await fetch(destination,{method:settings?'PATCH':'GET',redirect:'error',
+    headers:{apikey:key,...(account?{Authorization:'Bearer '+account.token}:{}),...(settings?{'Content-Type':'application/json',Prefer:'return=representation'}:{})},
+    body:settings?JSON.stringify({settings}):undefined,signal:AbortSignal.timeout(4000)});
+  if(!response.ok)throw Error('Chat settings storage is unavailable.');
+  const rows=await response.json();
+  if(settings&&rows.length!==1)throw Error('Chat settings change was denied.');
+  return parse(rows[0]?.settings);
+}
+export async function readCampusChatSettings(){
+  try{
+    return (local()?parse(JSON.parse(await readFile(file(),'utf8'))):process.env.VERCEL_ENV?await database():null)??defaults();
+  }catch(error){
+    return {...defaults(),publicChat:local()&&error?.code==='ENOENT'};
+  }
+}
+async function writeSettings(value,account){
+  if(!local()){await database(value,account);return;}
+  const path=file();
+  await mkdir(dirname(path),{recursive:true,mode:0o700});
+  const temporary=path+'.'+randomUUID();
+  try{await writeFile(temporary,JSON.stringify(value),{mode:0o600,flag:'wx'});await rename(temporary,path);}
+  finally{await unlink(temporary).catch(()=>{});}
+}
+export async function campusChatSettingsHandler(request,response){
+  response.setHeader('Cache-Control','no-store');
+  const admin=request.query?.resource==='chat-admin';
+  if(!admin)return request.method==='GET'?response.status(200).json(await readCampusChatSettings()):response.status(405).json({error:'Method not allowed.'});
+  if(!['GET','PATCH'].includes(request.method))return response.status(405).json({error:'Method not allowed.'});
+  let account;
+  try{account=await verifyAffairsToken(/^Bearer (\S+)$/i.exec(request.headers?.authorization??'')?.[1]);}
+  catch{return response.status(401).json({error:'Sign in to School Affairs with Google.'});}
+  let oauth=false;
+  try{oauth=JSON.parse(Buffer.from(account.token.split('.')[1],'base64url').toString()).amr?.some(entry=>entry.method==='oauth')===true;}catch{/* The credential has no usable OAuth claim. */}
+  const owns=oauth&&account.user.email?.toLowerCase()===owner&&account.user.identities.some(identity=>
+    identity.provider==='google'&&identity.identity_data?.email?.toLowerCase()===owner&&identity.identity_data?.email_verified===true)
+    &&account.user.identities.every(identity=>['google','email'].includes(identity.provider));
+  if(!owns)return response.status(403).json({error:'Only the verified site owner can manage chat settings.'});
+  if(request.method==='GET'){
+    const settings=await readCampusChatSettings();
+    const catalog=await availableAssistantModels().catch(()=>({models:[]}));
+    return response.status(200).json({settings,models:[...new Set([settings.model,...catalog.models])]});
+  }
+  const settings=parse(request.body);
+  if(!settings)return response.status(400).json({error:'Choose a valid model, workflow, thinking level and visibility settings.'});
+  try{await validateAssistantModel(settings.model);}
+  catch{return response.status(400).json({error:'The selected model is unavailable.'});}
+  try{await writeSettings(settings,account);}
+  catch{return response.status(503).json({error:'Chat settings could not be saved.'});}
+  return response.status(200).json({settings});
+}

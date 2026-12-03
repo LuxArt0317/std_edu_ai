@@ -863,3 +863,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #224: Switched the local DeepSeek models to OpenRouter and verified live cited public answers from both models.
 
 - #224: Routed OpenRouter through the shared Hosted workflow. Verified a live signed-in Flash translation of the preceding answer without a new lookup, following a failed initial smoke attempt.
+
+- #225: Added the Google-owner campus chatbot settings page and production migration. Local fixtures verified owner-only writes, settings persistence, and the guest switch. Production migration and rollout pending.

@@ -1,4 +1,5 @@
-import { lazy, useEffect } from "react";
+import type {CampusChatSettings} from './CampusChatAdmin';
+import { lazy, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 const LocalPageIndex = lazy(() =>
   import("./mirror/SourceMirror").then((m) => ({ default: m.LocalPageIndex })),
@@ -33,14 +34,24 @@ function SchoolPreviewNotice({ compact }: { compact: boolean }) {
   return workspace ? null : <PreviewNotice compact={compact} />;
 }
 
+const CampusChatAdmin=lazy(()=>import("./CampusChatAdmin"));
+
 function SchoolAccountAssistant({ embedded = false }: { embedded?: boolean }) {
   const {user,loading} = useAffairsAuth();
   const {pathname} = useLocation();
-  if(loading)return null;
-  if(!user&&!import.meta.env.DEV)return embedded||pathname==='/campus-assistant'
+  const [settings,setSettings]=useState<CampusChatSettings|null|undefined>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    void fetch('/api/research-assistant?resource=chat-settings',{signal:controller.signal})
+      .then(response=>{if(!response.ok)throw Error('Unavailable');return response.json();})
+      .then(setSettings).catch(()=>{if(!controller.signal.aborted)setSettings(null);});
+    return ()=>controller.abort();
+  },[]);
+  if(loading||settings===undefined||pathname==='/campus-assistant/admin')return null;
+  if(!user&&!settings?.publicChat)return embedded||pathname==='/campus-assistant'
     ? <p className="mirror-index"><a href="/school-affairs/login?next=%2Fcampus-assistant" target={embedded?'_top':undefined}>Sign in to use the campus assistant</a></p>
     : null;
-  return <PublicAssistant key={user?.id??'guest'} initialOpen={pathname === "/campus-assistant"} embedded={embedded} />;
+  return <PublicAssistant settings={settings??undefined} key={user?.id??'guest'} initialOpen={pathname === "/campus-assistant"} embedded={embedded} />;
 }
 function LegacyElearningEntry() {
   const { pathname, search } = useLocation();
@@ -97,6 +108,7 @@ export default function PublicSite() {
       <Routes>
         <Route path="/" element={<SourceMirror />} />
         <Route path="/分機表" element={<ContactDirectory />} />
+        <Route path="/campus-assistant/admin" element={<CampusChatAdmin />} />
         <Route path="/campus-assistant" element={<main className="mirror-index"><h1>校園助理</h1><p>Ask about the university, services and announcements.</p><a href="/">Return to the university homepage</a></main>} />
         <Route path="/campus-directory" element={<main className="mirror-index"><h1>校園導覽</h1><p>Browse campus services and copied school pages.</p><a href="/local-pages">Browse copied pages</a><br /><a href="/">Return to the university homepage</a></main>} />
         <Route path="/local-pages" element={<LocalPageIndex key={search} />} />
