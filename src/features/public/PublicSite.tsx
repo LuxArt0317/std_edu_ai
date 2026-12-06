@@ -107,6 +107,7 @@ export default function PublicSite() {
       />
       <Routes>
         <Route path="/" element={<SourceMirror />} />
+        <Route path="/testing" element={<main>hello world</main>} />
         <Route path="/分機表" element={<ContactDirectory />} />
         <Route path="/campus-assistant/admin" element={<CampusChatAdmin />} />
         <Route path="/campus-assistant" element={<main className="mirror-index"><h1>校園助理</h1><p>Ask about the university, services and announcements.</p><a href="/">Return to the university homepage</a></main>} />
