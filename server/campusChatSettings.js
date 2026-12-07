@@ -5,6 +5,7 @@ import {schoolAffairsDatabaseConfiguration,verifyAffairsToken} from './affairsWo
 import {availableAssistantModels,validateAssistantModel} from './assistantAvailableModels.js';
 import {openRouterModels} from './openRouterCampusAssistant.js';
 import {defaultAssistantPreferences} from '../src/services/assistantPreferences.js';
+import {defaultStarterQuestions,normalizeStarterQuestions} from '../src/services/campusStarterQuestions.js';
 
 const administrators=new Set([
   'luxart0317@gmail.com',
@@ -17,7 +18,7 @@ const administrators=new Set([
 const local=()=>process.env.VERCEL_ENV==='development'&&process.env.VERCEL!=='1';
 const file=()=>resolve('.evaluation-lab/campus-chat-settings.json');
 const attachmentDefaults={allowAttachments:true,allowImages:true,showContextUsage:true};
-const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,...attachmentDefaults,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai'});
+const defaults=()=>({publicChat:local(),showModel:true,showThinking:true,...attachmentDefaults,model:defaultAssistantPreferences.model,thinking:defaultAssistantPreferences.thinking,workflow:'openai',starterQuestions:defaultStarterQuestions});
 const workflowFor=model=>openRouterModels.includes(model)?'openrouter':'openai';
 function parse(value){
   if(!value||typeof value!=='object'||Array.isArray(value)
@@ -26,7 +27,9 @@ function parse(value){
     ||typeof value.publicChat!=='boolean'||typeof value.showModel!=='boolean'||typeof value.showThinking!=='boolean'
     ||typeof value.model!=='string'||!['low','medium','high'].includes(value.thinking)
     ||!['openai','openrouter'].includes(value.workflow)||workflowFor(value.model)!==value.workflow)return null;
-  return {...attachmentDefaults,...value};
+  const starterQuestions=Object.hasOwn(value,'starterQuestions')
+    ?normalizeStarterQuestions(value.starterQuestions):defaultStarterQuestions;
+  return starterQuestions?{...attachmentDefaults,...value,starterQuestions}:null;
 }
 async function database(settings,account){
   const {url,key}=schoolAffairsDatabaseConfiguration();
@@ -76,10 +79,16 @@ export async function campusChatSettingsHandler(request,response){
     const catalog=await availableAssistantModels().catch(()=>({models:[]}));
     return response.status(200).json({settings,models:[...new Set([settings.model,...catalog.models])]});
   }
+  if(request.body&&Object.hasOwn(request.body,'starterQuestions')&&!normalizeStarterQuestions(request.body.starterQuestions))
+    return response.status(400).json({error:'Use up to eight unique, nonblank starter questions per language, each on one line and at most 160 characters.'});
   const settings=parse(request.body);
   if(!settings)return response.status(400).json({error:'Choose a valid model, workflow, thinking level and visibility settings.'});
-  try{await validateAssistantModel(settings.model);}
-  catch{return response.status(400).json({error:'The selected model is unavailable.'});}
+  const current=await readCampusChatSettings();
+  if(!Object.hasOwn(request.body,'starterQuestions'))settings.starterQuestions=current.starterQuestions;
+  if(settings.model!==current.model){
+    try{await validateAssistantModel(settings.model);}
+    catch{return response.status(400).json({error:'The selected model is unavailable.'});}
+  }
   try{await writeSettings(settings,account);}
   catch{return response.status(503).json({error:'Chat settings could not be saved.'});}
   return response.status(200).json({settings});

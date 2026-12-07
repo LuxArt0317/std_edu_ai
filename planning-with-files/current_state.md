@@ -875,3 +875,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #225: Added Winson’s Google account to the chat settings administrator allowlist. Shared settings and Google OAuth verification apply to both administrators.
 
 - #225: Extended the chat settings allowlist to six Google accounts. Production remains pending.
+
+- #230: Starter question editing is implemented locally. The existing settings JSON stores both ordered lists. No database migration is required.

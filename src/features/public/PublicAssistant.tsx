@@ -1,5 +1,6 @@
 import {assistantModelSupportsImages,defaultAssistantPreferences} from '../../services/assistantPreferences.js';
 import type {CampusChatSettings} from './CampusChatAdmin';
+import {defaultStarterQuestions} from '../../services/campusStarterQuestions.js';
 import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover';
 import {prepareHostedChatImage} from '../../services/hostedChatImage';
 import {hostedByteLength,hostedHistory,hostedImageFieldLength,hostedInputBytes} from '../../services/hostedChatLimits.js';
@@ -42,13 +43,6 @@ import {assistantPageRoute} from '../../services/assistantPageRoute.js';
 type Message = AssistantMessage;
 
 
-const questions = [
-  "註冊課務組的聯絡電話？",
-  "如何查詢課程？",
-  "有哪些最新公告？",
-  "What are my current subjects?",
-  "What DTM materials do I have?",
-];
 export const campusAssistantOpenEvent = "stu-campus-assistant:open";
 
 const conversationDateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -436,7 +430,7 @@ export function PublicAssistant({ initialOpen = false, embedded = false, showLau
                 Ask in English or Chinese. Answers include sources when
                 available.
               </p>
-              {(english?["What is the registrar’s contact number?","Where can I find course information?","What are the latest announcements?","What are my current subjects?","What DTM materials do I have?"]:questions).map((question) => (
+              {(settings?.starterQuestions??defaultStarterQuestions)[english?'en':'zh-TW'].map((question) => (
                 <Button
                   variant="outline"
                   className="h-auto w-full justify-start whitespace-normal text-left"
