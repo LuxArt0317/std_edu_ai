@@ -1834,3 +1834,5 @@ All53question quality goal remains open; this release does not claim full privat
 - #225: Added Winson’s Google account to the chat settings administrator allowlist. Shared settings and Google OAuth verification apply to both administrators.
 
 - #225: Extended the chat settings allowlist to six Google accounts. Production remains pending.
+
+- [x] #230: Add bilingual starter question editing, validation, and chat rendering.

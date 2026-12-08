@@ -1,5 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {Button} from '@/components/ui/button';
+import {ArrowDown,ArrowUp,Plus,Trash2} from 'lucide-react';
+import {defaultStarterQuestions,normalizeStarterQuestions,starterQuestionLimit,starterQuestionMaxLength,type StarterQuestionLocale,type StarterQuestions} from '../../services/campusStarterQuestions.js';
 import {affairsClient} from './affairs/authClient';
 import {useAffairsAuth} from './affairs/authContext';
 import type {AssistantPreferences} from '../../services/assistantPreferences.js';
@@ -12,6 +14,7 @@ export type CampusChatSettings = AssistantPreferences & {
   allowImages:boolean;
   showContextUsage:boolean;
   workflow:'openai'|'openrouter';
+  starterQuestions?:StarterQuestions;
 };
 
 async function adminRequest(method:'GET'|'PATCH',signal?:AbortSignal,settings?:CampusChatSettings){
@@ -32,6 +35,18 @@ export default function CampusChatAdmin(){
   const [models,setModels]=useState<string[]>([]);
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
+  const [locale,setLocale]=useState<StarterQuestionLocale>('en');
+  const questions=(settings?.starterQuestions??defaultStarterQuestions)[locale];
+  function updateQuestions(list:string[]){
+    setSettings(current=>current&&({...current,starterQuestions:{...current.starterQuestions??defaultStarterQuestions,[locale]:list}}));
+  }
+  function moveQuestion(index:number,direction:number){
+    const next=[...questions];
+    const to=index+direction;
+    if(to<0||to>=next.length)return;
+    [next[index],next[to]]=[next[to],next[index]];
+    updateQuestions(next);
+  }
   useEffect(()=>{
     if(!user)return;
     const controller=new AbortController();
@@ -46,8 +61,10 @@ export default function CampusChatAdmin(){
   async function save(event:FormEvent){
     event.preventDefault();
     if(!settings||busy)return;
+    const starterQuestions=normalizeStarterQuestions(settings.starterQuestions??defaultStarterQuestions);
+    if(!starterQuestions){setNotice('Check both language lists for empty or duplicate questions before saving.');return;}
     setBusy(true);setNotice('');
-    try{setSettings((await adminRequest('PATCH',undefined,settings)).settings);setNotice('Settings saved. Reload an open chatbot to see the new controls.');}
+    try{setSettings((await adminRequest('PATCH',undefined,{...settings,starterQuestions})).settings);setNotice('Settings saved. Reload the chatbot to see the changes.');}
     catch(error){setNotice(error instanceof Error?error.message:'Chat settings could not be saved.');}
     finally{setBusy(false);}
   }
@@ -91,6 +108,35 @@ export default function CampusChatAdmin(){
             <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
           </select>
         </label>
+      </fieldset>
+      <fieldset disabled={busy} className="space-y-4 border-t pt-4">
+        <legend className="pr-3 font-semibold">Starter questions</legend>
+        <p className="text-sm text-muted-foreground">These buttons appear at the start of a new chat, in the order shown here.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div role="group" aria-label="Starter question language" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+            {([['en','English'],['zh-TW','繁體中文']] as const).map(([value,label])=>(
+              <Button key={value} type="button" size="sm" variant={locale===value?'outline':'ghost'} aria-pressed={locale===value} onClick={()=>setLocale(value)}>{label}</Button>
+            ))}
+          </div>
+          <Button type="button" size="sm" variant="ghost" onClick={()=>updateQuestions([...defaultStarterQuestions[locale]])}>Restore defaults</Button>
+        </div>
+        {questions.length>0?<ol aria-label="Starter questions in display order" className="space-y-2">
+          {questions.map((question,index)=>(
+            <li key={index} className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2">
+              <input aria-label={`Starter question ${index+1}`} className="min-w-36 flex-1 rounded-md border bg-background px-3 py-2 text-sm focus-visible:outline-ring" maxLength={starterQuestionMaxLength} placeholder="Enter a question" value={question}
+                onChange={event=>updateQuestions(questions.map((item,position)=>position===index?event.target.value:item))}/>
+              <div className="ml-auto flex">
+                <Button type="button" size="icon" variant="ghost" aria-label={`Move question ${index+1} up`} disabled={index===0} onClick={()=>moveQuestion(index,-1)}><ArrowUp aria-hidden="true"/></Button>
+                <Button type="button" size="icon" variant="ghost" aria-label={`Move question ${index+1} down`} disabled={index===questions.length-1} onClick={()=>moveQuestion(index,1)}><ArrowDown aria-hidden="true"/></Button>
+                <Button type="button" size="icon" variant="ghost" aria-label={`Remove question ${index+1}`} onClick={()=>updateQuestions(questions.filter((_,position)=>position!==index))}><Trash2 aria-hidden="true"/></Button>
+              </div>
+            </li>
+          ))}
+        </ol>:<p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">New chats will show no starter questions in this language.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={questions.length>=starterQuestionLimit} onClick={()=>updateQuestions([...questions,''])}><Plus aria-hidden="true"/> Add question</Button>
+          <span className="text-xs text-muted-foreground">{questions.length} of {starterQuestionLimit} questions</span>
+        </div>
       </fieldset>
       <Button type="submit" disabled={busy}>{busy?'Saving…':'Save settings'}</Button>
     </form>}

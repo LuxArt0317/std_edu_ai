@@ -1,6 +1,8 @@
 # Changelog
 ## Unreleased
 
+- Let campus chatbot administrators configure and reorder English and Traditional Chinese starter questions, with two built-in prompts per language (#230).
+
 - Align OpenRouter lookup continuation with the Hosted chat deadline and preserve available results across providers. Add model-aware image uploads and admin controls for attachments and context usage (#224, #225).
 
 - Add Google-administrator controls for guest chat, model selection, thinking, and the default provider workflow (#225).
