@@ -11,7 +11,17 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/api/affairs-assistant', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: 'The registrar contact is in the school directory.', status: 'answered', citations: [], suggestedQuestions: [] }) }));
+    const starterQuestions = {
+      en: ['How can you help me?', 'Where can I explore campus services?'],
+      'zh-TW': ['你可以幫我做什麼？', '有哪些校園服務？'],
+    };
+    await page.route('**/api/research-assistant?resource=chat-settings', route => route.fulfill({ json: {
+      publicChat: false, showModel: true, showThinking: true, model: 'gpt-6.1-terra', thinking: 'medium', workflow: 'openai', starterQuestions,
+    } }));
+    await page.route('**/api/affairs-assistant', route => route.fulfill({
+      headers: { 'x-stu-assistant-model': 'gpt-6.1-terra', 'x-stu-assistant-thinking': 'medium' },
+      json: { answer: 'The registrar contact is in the school directory.', status: 'answered', citations: [], suggestedQuestions: [] },
+    }));
     const account={id:"00000000-0000-4000-8000-000000000301",email:"qa@example.invalid",aud:"authenticated",role:"authenticated",app_metadata:{provider:"google"},identities:[{provider:"google"}]};
     await page.route('**/auth/v1/user',route=>route.fulfill({json:account}));
     await page.route('**/api/affairs-conversations**',route=>route.fulfill({json:{conversations:[]}}));
@@ -30,6 +40,11 @@ try {
       assert.ok(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1, `${route} ${width}: chat panel fits`);
       const assistant = page.frameLocator('iframe.stu-assistant-frame');
       await assistant.getByRole('heading', { name: 'Campus assistant', exact: true }).waitFor();
+      if (index === 0) {
+        await assistant.getByRole('button', { name: starterQuestions.en[0], exact: true }).waitFor();
+        await assistant.getByRole('button', { name: starterQuestions.en[1], exact: true }).waitFor();
+        assert.equal(await assistant.getByRole('button', { name: 'What can you help me with?', exact: true }).count(), 0);
+      }
       await assistant.getByPlaceholder('Ask a school question…').fill('Registrar contact?');
       await assistant.getByRole('button', { name: 'Send', exact: true }).click();
       await assistant.getByText('The registrar contact is in the school directory.').nth(index).waitFor();
