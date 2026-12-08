@@ -877,3 +877,5 @@ The Hosted timetable tool now combines the account’s two existing database rea
 - #225: Extended the chat settings allowlist to six Google accounts. Production remains pending.
 
 - #230: Starter question editing is implemented locally. The existing settings JSON stores both ordered lists. No database migration is required.
+
+- #230: The built-in starter list now shows two general campus questions per language. Saved custom lists remain configurable.

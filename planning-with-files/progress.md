@@ -779,3 +779,5 @@ PR #124 merged as e8444d28c05f1a01c9c870a4f814a514147e57c8. Vercel dpl_6DxGHZvi4
 - 2026-12-03 #224/#225: aligned OpenRouter tool continuation and search settings with Hosted, added admin attachment/context controls, verified focused API coverage and live Flash image input, and restarted local development.
 
 - #230: Added language-specific starter-question controls and validation. TypeScript and 14 focused tests passed.
+
+- #230: Reduced the built-in starter list to two prompts per language and verified the settings endpoint after restarting locally.

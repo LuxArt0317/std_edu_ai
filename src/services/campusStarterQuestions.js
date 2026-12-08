@@ -3,18 +3,12 @@ export const starterQuestionMaxLength = 160;
 
 export const defaultStarterQuestions = {
   en: [
-    'What is the registrar’s contact number?',
-    'Where can I find course information?',
-    'What are the latest announcements?',
-    'What are my current subjects?',
-    'What Moodle materials do I have?',
+    'What can you help me with?',
+    'What’s happening on campus?',
   ],
   'zh-TW': [
-    '註冊課務組的聯絡電話？',
-    '如何查詢課程？',
-    '有哪些最新公告？',
-    '我這學期有哪些課程？',
-    '我有哪些 Moodle 教材？',
+    '你可以幫我做什麼？',
+    '校園最近有哪些消息？',
   ],
 };
 
